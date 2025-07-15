@@ -16,6 +16,7 @@ export interface VideoCellState {
   isMuted: boolean;
   isLooping: boolean;
   volume: number;
+  playbackRate: number;
   transform: {
     rotate: number;
     flipX: boolean;
@@ -68,8 +69,9 @@ export function VideoCell({
       video.muted = isMutedBySolo || isGlobalMuted;
       video.volume = masterVolume;
       video.loop = cellState.isLooping;
+      video.playbackRate = cellState.playbackRate;
     }
-  }, [isPlaying, soloAudioSlot, isGlobalMuted, masterVolume, cellState.isLooping, index]);
+  }, [isPlaying, soloAudioSlot, isGlobalMuted, masterVolume, cellState.isLooping, cellState.playbackRate, index]);
 
 
   const toggleIndividualPlay = (e: React.MouseEvent) => {

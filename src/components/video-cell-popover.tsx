@@ -6,10 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Settings, Volume2, VolumeX, Repeat, RotateCw, FlipHorizontal, AspectRatio } from "lucide-react";
+import { Settings, Repeat, RotateCw, FlipHorizontal, Clock } from "lucide-react";
 import type { VideoCellState } from "./video-cell";
-import { cn } from "@/lib/utils";
 import { RadioGroup, RadioGroupItem } from "./ui/radio-group";
+import { Separator } from "./ui/separator";
+import { cn } from "@/lib/utils";
 
 interface VideoCellPopoverProps {
   index: number;
@@ -26,18 +27,8 @@ export function VideoCellPopover({
   soloAudioSlot,
   setSoloAudioSlot,
 }: VideoCellPopoverProps) {
-  const { isLooping, aspectRatio, transform } = cellState;
+  const { isLooping, aspectRatio, transform, playbackRate } = cellState;
   
-  const toggleSoloAudio = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setSoloAudioSlot(prev => (prev === index ? null : index));
-  };
-  
-  const toggleLoop = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    updateGridState(index, { isLooping: !isLooping });
-  };
-
   const handleRotate = (e: React.MouseEvent) => {
     e.stopPropagation();
     updateGridState(index, { transform: { ...transform, rotate: (transform.rotate + 90) % 360 } });
@@ -61,15 +52,33 @@ export function VideoCellPopover({
             <h4 className="font-medium leading-none">Video Settings</h4>
             <p className="text-xs text-muted-foreground">Adjust properties for this video.</p>
           </div>
-          <div className="grid gap-2">
+          <div className="grid gap-3">
             <div className="flex items-center justify-between">
-              <Label htmlFor={`solo-audio-${index}`} className="text-sm">Solo Audio</Label>
-              <Switch id={`solo-audio-${index}`} checked={soloAudioSlot === index} onCheckedChange={() => setSoloAudioSlot(soloAudioSlot === index ? null : index)} />
+              <Label htmlFor={`solo-audio-${index}`} className="text-sm flex items-center gap-2"><Switch id={`solo-audio-${index}`} checked={soloAudioSlot === index} onCheckedChange={() => setSoloAudioSlot(soloAudioSlot === index ? null : index)} /> Solo Audio</Label>
+              <Label htmlFor={`loop-${index}`} className="text-sm flex items-center gap-2"><Switch id={`loop-${index}`} checked={isLooping} onCheckedChange={() => updateGridState(index, { isLooping: !isLooping })} /> Loop</Label>
             </div>
-            <div className="flex items-center justify-between">
-              <Label htmlFor={`loop-${index}`} className="text-sm">Loop Video</Label>
-              <Switch id={`loop-${index}`} checked={isLooping} onCheckedChange={() => updateGridState(index, { isLooping: !isLooping })} />
+            
+            <Separator />
+
+             <div className="space-y-2">
+              <Label className="text-sm">Playback Speed</Label>
+              <div className="flex gap-1">
+                {[0.5, 1, 1.5, 2].map(rate => (
+                    <Button 
+                        key={rate}
+                        variant="outline"
+                        size="sm"
+                        className={cn("h-8 flex-1", playbackRate === rate && "bg-accent")}
+                        onClick={() => updateGridState(index, { playbackRate: rate })}
+                    >
+                        {rate}x
+                    </Button>
+                ))}
+              </div>
             </div>
+
+            <Separator />
+            
             <div className="flex items-center justify-between">
               <Label className="text-sm">Transform</Label>
               <div className="flex items-center">
@@ -104,5 +113,3 @@ export function VideoCellPopover({
     </Popover>
   );
 }
-
-    

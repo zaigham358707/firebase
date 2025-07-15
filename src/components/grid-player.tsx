@@ -34,6 +34,7 @@ export const initialCellState: VideoCellState = {
   isMuted: true,
   isLooping: false,
   volume: 1,
+  playbackRate: 1,
   transform: {
     rotate: 0,
     flipX: false,
