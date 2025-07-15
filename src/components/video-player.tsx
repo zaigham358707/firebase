@@ -57,7 +57,7 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
         }
       };
       const setVideoDuration = () => {
-        if (video.duration) {
+        if (video.duration && isFinite(video.duration)) {
           setDuration(video.duration);
         }
       };
@@ -163,7 +163,7 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="p-0 border-0 bg-transparent shadow-none w-screen h-screen flex items-center justify-center">
+      <DialogContent className="p-0 border-0 bg-transparent shadow-none w-screen h-screen max-w-none">
         <>
           <DialogTitle>
             <VisuallyHidden>{media.title}</VisuallyHidden>
@@ -174,7 +174,7 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
             initial="hidden"
             animate="visible"
             exit="exit"
-            className="relative w-auto h-auto max-w-[90vw] max-h-[90vh] aspect-video group bg-black rounded-lg overflow-hidden shadow-2xl"
+            className="relative w-full h-full group bg-black flex items-center justify-center"
             onMouseMove={() => {
               setShowControls(true);
               hideControls();
@@ -186,7 +186,7 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
             <video
               ref={videoRef}
               src={media.url}
-              className="w-full h-full"
+              className="w-full h-full object-contain"
               onClick={togglePlay}
               onDoubleClick={toggleFullscreen}
             />
@@ -195,7 +195,7 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
               transition={{ duration: 0.2 }}
               className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent pointer-events-none"
             >
-              <div className="absolute top-2 right-2 z-10 pointer-events-auto">
+              <div className="absolute top-4 right-4 z-10 pointer-events-auto">
                   <Button variant="ghost" size="icon" onClick={onClose} className="text-white hover:bg-white/20 hover:text-white rounded-full">
                     <X />
                   </Button>
@@ -204,7 +204,7 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
                 <div className="flex flex-col gap-2">
                   <Slider
                     value={[progress]}
-                    max={duration || 0}
+                    max={duration || 1}
                     step={1}
                     onValueChange={handleProgressChange}
                     className="h-1.5 cursor-pointer"
@@ -327,3 +327,4 @@ function MarkClipPopover({ mediaId, currentTime, onMarkClip, toast }: {mediaId: 
 }
 
     
+
