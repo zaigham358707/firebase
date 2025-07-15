@@ -32,8 +32,7 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 
-import { mediaFiles as initialMedia, categories as initialCategories, favParts as initialFavParts } from "@/lib/mock-data";
-import type { MediaFile, Category, FavPart } from "@/types";
+import type { MediaFile, Category, FavPart, AppSettings } from "@/types";
 
 import { MediaGrid } from "./media-grid";
 import { FavPartsList } from "./fav-parts-list";
@@ -70,21 +69,40 @@ async function generateVideoThumbnail(file: File): Promise<string> {
     });
 }
 
+const defaultSettings: AppSettings = {
+    theme: 'dark',
+    cardSize: 'medium',
+    showTags: true,
+    showSize: true,
+    showDate: true,
+    showResolution: false,
+    showDuration: true,
+    showCategory: false,
+    showFavoriteIcon: true,
+    cardStyle: 'default',
+    hoverEffect: 'glow',
+    animationSpeed: 'normal',
+    enableAnimations: true,
+    defaultSort: 'createdAt-desc',
+    thumbnailFit: 'cover',
+};
+
 export function Dashboard() {
-  const [mediaFiles, setMediaFiles] = React.useState<MediaFile[]>(initialMedia);
-  const [categories, setCategories] = React.useState<Category[]>(initialCategories);
-  const [favParts, setFavParts] = React.useState<FavPart[]>(initialFavParts);
+  const [mediaFiles, setMediaFiles] = React.useState<MediaFile[]>([]);
+  const [categories, setCategories] = React.useState<Category[]>([]);
+  const [favParts, setFavParts] = React.useState<FavPart[]>([]);
 
   const [activeView, setActiveView] = React.useState<View>("dashboard");
   const [selectedMedia, setSelectedMedia] = React.useState<MediaFile | null>(null);
   const [selectedClip, setSelectedClip] = React.useState<FavPart | null>(null);
   const [mediaForSuggestion, setMediaForSuggestion] = React.useState<MediaFile | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = React.useState(false);
+  const [settings, setSettings] = React.useState<AppSettings>(defaultSettings);
+
 
   const [searchQuery, setSearchQuery] = React.useState("");
   const [filterType, setFilterType] = React.useState<FilterType>("all");
   const [layout, setLayout] = React.useState<"grid" | "list">("grid");
-  const [cardSize, setCardSize] = React.useState<'small' | 'medium' | 'large'>('medium');
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   const handleSelectMedia = (media: MediaFile) => {
@@ -111,23 +129,28 @@ export function Dashboard() {
 
     const newMediaFilesPromises = Array.from(files).map(async (file) => {
         let fileType: MediaFile['type'] = 'image';
-        if (file.type.startsWith('video')) fileType = 'video';
-        else if (file.type.startsWith('audio')) fileType = 'audio';
-
-        const objectUrl = URL.createObjectURL(file);
-
         let thumbnailUrl = 'https://placehold.co/600x400.png';
-        if (fileType === 'image') {
-            thumbnailUrl = objectUrl;
-        } else if (fileType === 'video') {
+
+        if (file.type.startsWith('video')) {
+            fileType = 'video';
             thumbnailUrl = await generateVideoThumbnail(file);
+        } else if (file.type.startsWith('audio')) {
+            fileType = 'audio';
+            // audio files don't have visual thumbnails, keep placeholder
+        } else if (file.type.startsWith('image')) {
+            fileType = 'image';
+            thumbnailUrl = URL.createObjectURL(file);
+        } else {
+             // For other file types like documents/archives
+            fileType = 'document';
         }
+
 
         const newMedia: MediaFile = {
             id: `local-${Date.now()}-${file.name}`,
             type: fileType,
             title: file.name,
-            url: objectUrl,
+            url: URL.createObjectURL(file),
             thumbnailUrl: thumbnailUrl,
             category: 'Uncategorized',
             tags: ['new', 'local'],
@@ -161,7 +184,7 @@ export function Dashboard() {
   };
 
   const filteredMedia = React.useMemo(() => {
-    let media = mediaFiles;
+    let media = [...mediaFiles];
 
     if (activeView === "favorites") {
       media = media.filter((file) => file.isFavorite);
@@ -179,9 +202,35 @@ export function Dashboard() {
             file.tags.some(tag => tag.toLowerCase().includes(searchQuery.toLowerCase()))
         );
     }
+    
+    // Sorting logic based on settings
+    const [sortBy, sortOrder] = settings.defaultSort.split('-');
+    media.sort((a, b) => {
+        let valA, valB;
+        switch(sortBy) {
+            case 'title':
+                valA = a.title.toLowerCase();
+                valB = b.title.toLowerCase();
+                break;
+            case 'size':
+                valA = a.metadata.size;
+                valB = b.metadata.size;
+                break;
+            case 'createdAt':
+            default:
+                valA = new Date(a.metadata.createdAt).getTime();
+                valB = new Date(b.metadata.createdAt).getTime();
+                break;
+        }
+
+        if (valA < valB) return sortOrder === 'asc' ? -1 : 1;
+        if (valA > valB) return sortOrder === 'asc' ? 1 : -1;
+        return 0;
+    });
+
 
     return media;
-  }, [activeView, mediaFiles, filterType, searchQuery]);
+  }, [activeView, mediaFiles, filterType, searchQuery, settings.defaultSort]);
 
   const getHeaderTitle = () => {
     if (activeView === "dashboard") return "All Files";
@@ -192,6 +241,10 @@ export function Dashboard() {
     return "MediaVerse";
   };
 
+  React.useEffect(() => {
+    document.documentElement.className = settings.theme;
+  }, [settings.theme]);
+
   return (
     <SidebarProvider>
       <MediaVerseSidebar
@@ -200,6 +253,7 @@ export function Dashboard() {
         categories={categories}
         filterType={filterType}
         setFilterType={setFilterType}
+        onSettingsClick={() => setIsSettingsOpen(true)}
       />
       <SidebarInset>
         <SidebarHeader className="h-16 flex flex-row items-center justify-between border-b px-4 lg:px-6 bg-card">
@@ -229,12 +283,12 @@ export function Dashboard() {
                 onChange={handleFileUpload}
                 className="hidden"
                 multiple
-                accept="video/*,image/*,audio/*"
+                accept="video/*,image/*,audio/*,application/pdf,application/zip"
             />
 
             <Button variant="ghost" size="icon"><Bell /></Button>
             <Button variant="ghost" size="icon"><BarChart2 /></Button>
-            <Button variant="ghost" size="icon" onClick={() => setIsSettingsOpen(true)}><Settings /></Button>
+            <Button variant="ghost" size="icon" onClick={() => setIsSettingsOpen(true)}><SlidersHorizontal /></Button>
             <Button variant="ghost" size="icon"><MoreVertical /></Button>
 
           </div>
@@ -246,7 +300,7 @@ export function Dashboard() {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -20 }}
-              transition={{ duration: 0.2 }}
+              transition={{ duration: settings.enableAnimations ? (settings.animationSpeed === 'fast' ? 0.1 : settings.animationSpeed === 'slow' ? 0.5 : 0.2) : 0 }}
             >
               {activeView === "fav-parts" ? (
                 <FavPartsList favParts={favParts} mediaFiles={mediaFiles} onPlayClip={handlePlayClip}/>
@@ -254,7 +308,7 @@ export function Dashboard() {
                 <MediaGrid
                   mediaFiles={filteredMedia}
                   layout={layout}
-                  cardSize={cardSize}
+                  settings={settings}
                   onSelectMedia={handleSelectMedia}
                   onToggleFavorite={handleToggleFavorite}
                   onSuggestCategory={setMediaForSuggestion}
@@ -293,9 +347,11 @@ export function Dashboard() {
       <SettingsDialog
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
-        cardSize={cardSize}
-        setCardSize={setCardSize}
+        settings={settings}
+        setSettings={setSettings}
       />
     </SidebarProvider>
   );
 }
+
+    

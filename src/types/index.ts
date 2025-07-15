@@ -1,3 +1,4 @@
+
 export interface Category {
   id: string;
   name: string;
@@ -6,7 +7,7 @@ export interface Category {
 
 export interface MediaFile {
   id: string;
-  type: 'video' | 'image' | 'audio';
+  type: 'video' | 'image' | 'audio' | 'document' | 'archive';
   title: string;
   url: string;
   thumbnailUrl?: string;
@@ -31,3 +32,23 @@ export interface FavPart {
   endTime: number;
   tags: string[];
 }
+
+export interface AppSettings {
+    theme: 'light' | 'dark';
+    cardSize: 'small' | 'medium' | 'large' | 'extralarge';
+    showTags: boolean;
+    showSize: boolean;
+    showDate: boolean;
+    showResolution: boolean;
+    showDuration: boolean;
+    showCategory: boolean;
+    showFavoriteIcon: boolean;
+    cardStyle: 'default' | 'flat' | 'minimal';
+    hoverEffect: 'glow' | 'scale' | 'none';
+    animationSpeed: 'fast' | 'normal' | 'slow';
+    enableAnimations: boolean;
+    defaultSort: 'createdAt-desc' | 'createdAt-asc' | 'title-asc' | 'title-desc' | 'size-asc' | 'size-desc';
+    thumbnailFit: 'cover' | 'contain';
+}
+
+    

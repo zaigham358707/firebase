@@ -36,6 +36,7 @@ interface MediaVerseSidebarProps {
   categories: Category[];
   filterType: FilterType;
   setFilterType: Dispatch<SetStateAction<FilterType>>;
+  onSettingsClick: () => void;
 }
 
 export function MediaVerseSidebar({
@@ -44,6 +45,7 @@ export function MediaVerseSidebar({
   categories,
   filterType,
   setFilterType,
+  onSettingsClick,
 }: MediaVerseSidebarProps) {
   const isViewActive = (view: View) => {
     if (typeof view === "string" && typeof activeView === "string") {
@@ -217,7 +219,7 @@ export function MediaVerseSidebar({
         <SidebarSeparator className="my-4"/>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton tooltip="Settings">
+            <SidebarMenuButton tooltip="Settings" onClick={onSettingsClick}>
               <Settings />
               <span>Settings</span>
             </SidebarMenuButton>
@@ -227,3 +229,5 @@ export function MediaVerseSidebar({
     </Sidebar>
   );
 }
+
+    
