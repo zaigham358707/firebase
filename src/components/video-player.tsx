@@ -18,7 +18,6 @@ import {
   VolumeX,
   Maximize,
   Minimize,
-  Clock,
   Scissors,
   X,
   Settings,
@@ -28,7 +27,6 @@ import {
   SkipBack,
   SkipForward,
   PlayCircle,
-  Volume,
   MousePointerClick
 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
@@ -99,7 +97,6 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
   const [isPlaying, setIsPlaying] = React.useState(true);
   const [volume, setVolume] = React.useState(1);
   const [isMuted, setIsMuted] = React.useState(false);
-  const [playbackRate, setPlaybackRate] = React.useState(1);
   const [progress, setProgress] = React.useState(0);
   const [duration, setDuration] = React.useState(0);
   const [isFullscreen, setIsFullscreen] = React.useState(false);
@@ -286,11 +283,6 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
     setIsMuted(newVolume === 0);
   };
 
-  const handlePlaybackRateChange = (rate: number) => {
-    setPlaybackRate(rate);
-    if (videoRef.current) videoRef.current.playbackRate = rate;
-  };
-
   const handleProgressChange = (value: number[]) => {
     seek(value[0]);
   };
@@ -312,7 +304,7 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
     if (!settings.enableSwipeSeek) return;
     isSeekingWithSwipe.current = true;
     swipeSeekStartTime.current = e.clientX;
-    document.body.style.cursor = 'ew-resize';
+    if (playerRef.current) playerRef.current.style.cursor = 'ew-resize';
   };
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -326,7 +318,7 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
   const handleMouseUp = () => {
     if (isSeekingWithSwipe.current) {
         isSeekingWithSwipe.current = false;
-        document.body.style.cursor = 'default';
+        if (playerRef.current) playerRef.current.style.cursor = 'default';
     }
   };
 
@@ -378,7 +370,7 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
             <video
               ref={videoRef}
               src={media.url}
-              className={cn("max-w-[100vw] max-h-[100vh] object-contain", settings.enableSwipeSeek && "cursor-ew-resize")}
+              className={cn("max-w-[100vw] max-h-[100vh] object-contain", settings.enableSwipeSeek && "cursor-pointer")}
               onClick={togglePlay}
               onDoubleClick={() => settings.enableDoubleClickFullscreen && toggleFullscreen()}
               onMouseDown={handleMouseDown}
@@ -392,10 +384,12 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
               transition={{ duration: 0.2 }}
               className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent pointer-events-none"
             >
-              <div className="absolute top-4 left-4 text-white bg-black/40 p-2 rounded-lg">
-                <h3 className="font-bold">{clip ? clip.title : media.title}</h3>
-                {clip && <p className="text-sm opacity-80">Playing clip from: {media.title}</p>}
-              </div>
+              {settings.showTitle && (
+                <div className="absolute top-4 left-4 text-white bg-black/40 p-2 rounded-lg">
+                  <h3 className="font-bold">{clip ? clip.title : media.title}</h3>
+                  {clip && <p className="text-sm opacity-80">Playing clip from: {media.title}</p>}
+                </div>
+              )}
 
               <div className="absolute top-4 right-4 z-10 pointer-events-auto">
                   <Button variant="ghost" size="icon" onClick={onClose} className="text-white hover:bg-white/20 hover:text-white rounded-full">
@@ -451,7 +445,7 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
                       />}
                       
                       {settings.showSettingsButton && (
-                        <SettingsPopover settings={settings} setSettings={setSettings}>
+                        <SettingsPopover settings={settings} setSettings={setSettings} onTogglePip={togglePip} isPip={isPip}>
                             <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white rounded-full"><Settings /></Button>
                         </SettingsPopover>
                       )}
@@ -482,8 +476,11 @@ function MarkClipPopover({ media, currentTime, onMarkClip, toast }: {media: Medi
     const [isOpen, setIsOpen] = React.useState(false);
 
     React.useEffect(() => {
-        setTitle(media.title);
-    }, [media.title])
+        if (!isOpen) {
+            setTitle(media.title);
+            setTags("");
+        }
+    }, [isOpen, media.title]);
 
     React.useEffect(() => {
         if(isOpen) {
@@ -543,7 +540,7 @@ function MarkClipPopover({ media, currentTime, onMarkClip, toast }: {media: Medi
     )
 }
 
-function SettingsPopover({ children, settings, setSettings }: { children: React.ReactNode, settings: VideoPlayerSettings, setSettings: (settings: VideoPlayerSettings) => void }) {
+function SettingsPopover({ children, settings, setSettings, onTogglePip, isPip }: { children: React.ReactNode, settings: VideoPlayerSettings, setSettings: (settings: VideoPlayerSettings) => void, onTogglePip: () => void, isPip: boolean }) {
     
     const handleSettingChange = <K extends keyof VideoPlayerSettings>(key: K, value: VideoPlayerSettings[K]) => {
         setSettings({ ...settings, [key]: value });
@@ -570,8 +567,16 @@ function SettingsPopover({ children, settings, setSettings }: { children: React.
                                 <Switch checked={settings.loop} onCheckedChange={(val) => handleSettingChange('loop', val)} />
                             </div>
                             <div className="flex items-center justify-between">
+                                <Label className="font-normal">Picture-in-Picture</Label>
+                                <Switch checked={isPip} onCheckedChange={onTogglePip} />
+                            </div>
+                            <div className="flex items-center justify-between">
                                 <Label className="font-normal">Start Muted</Label>
                                 <Switch checked={settings.startMuted} onCheckedChange={(val) => handleSettingChange('startMuted', val)} />
+                            </div>
+                             <div className="flex items-center justify-between">
+                                <Label className="font-normal">Remember Volume</Label>
+                                <Switch checked={settings.rememberVolume} onCheckedChange={(val) => handleSettingChange('rememberVolume', val)} />
                             </div>
                             <div className="space-y-2">
                                 <Label>Playback Speed</Label>
@@ -580,6 +585,10 @@ function SettingsPopover({ children, settings, setSettings }: { children: React.
                             <div className="space-y-2">
                                 <Label>Default Volume</Label>
                                 <Slider value={[settings.defaultVolume]} onValueChange={(val) => handleSettingChange('defaultVolume', val[0])} max={1} step={0.1} />
+                            </div>
+                            <div className="space-y-2">
+                                <Label>Seek Seconds</Label>
+                                <Slider value={[settings.seekSeconds]} onValueChange={(val) => handleSettingChange('seekSeconds', val[0])} min={1} max={30} step={1} />
                             </div>
                          </AccordionContent>
                     </AccordionItem>
@@ -606,6 +615,14 @@ function SettingsPopover({ children, settings, setSettings }: { children: React.
                                 <Label className="font-normal">PiP Button</Label>
                                 <Switch checked={settings.showPipButton} onCheckedChange={(val) => handleSettingChange('showPipButton', val)} />
                             </div>
+                             <div className="flex items-center justify-between">
+                                <Label className="font-normal">Settings Btn</Label>
+                                <Switch checked={settings.showSettingsButton} onCheckedChange={(val) => handleSettingChange('showSettingsButton', val)} />
+                            </div>
+                             <div className="flex items-center justify-between">
+                                <Label className="font-normal">Help Button</Label>
+                                <Switch checked={settings.showHelpButton} onCheckedChange={(val) => handleSettingChange('showHelpButton', val)} />
+                            </div>
                          </AccordionContent>
                     </AccordionItem>
                     <AccordionItem value="gestures">
@@ -626,5 +643,3 @@ function SettingsPopover({ children, settings, setSettings }: { children: React.
         </Popover>
     )
 }
-
-    
