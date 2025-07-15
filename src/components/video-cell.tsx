@@ -11,6 +11,7 @@ import { VideoCellPopover } from "./video-cell-popover";
 import { useDroppable, useDraggable } from "@dnd-kit/core";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { initialCellState } from "./grid-player";
+import { motion, AnimatePresence } from "framer-motion";
 
 interface VideoCellProps {
   index: number;
@@ -24,6 +25,7 @@ interface VideoCellProps {
   setActiveVideoSlot: (index: number | null) => void;
   handleSyncAllToTime: (time: number) => void;
   onSnapshot: (index: number) => void;
+  onFullscreen: () => void;
   isDragOver: boolean;
   setDragOver: (index: number | null) => void;
   onSlotDrop: (e: React.DragEvent<HTMLDivElement>) => void;
@@ -53,6 +55,7 @@ export function VideoCell({
   setActiveVideoSlot,
   handleSyncAllToTime,
   onSnapshot,
+  onFullscreen,
   isDragOver,
   setDragOver,
   onSlotDrop,
@@ -64,16 +67,21 @@ export function VideoCell({
   const [isHovered, setIsHovered] = React.useState(false);
 
   const isActive = activeVideoSlot === index;
-
+  
   React.useEffect(() => {
     const video = document.getElementById(`video-${index}`) as HTMLVideoElement | null;
     if (video) {
-      if (isPlaying && video.paused) {
-        video.play().catch(console.error);
-      } else if (!isPlaying && !video.paused) {
-        video.pause();
-      }
-      
+        if(isPlaying && video.paused) {
+            video.play().catch(console.error);
+        } else if (!isPlaying && !video.paused) {
+            video.pause();
+        }
+    }
+  }, [isPlaying, index]);
+
+  React.useEffect(() => {
+    const video = document.getElementById(`video-${index}`) as HTMLVideoElement | null;
+    if(video) {
       video.muted = isGlobalMuted || isMuted;
       video.volume = isGlobalMuted ? 0 : volume * masterVolume;
       video.loop = cellState.isLooping;
@@ -83,7 +91,7 @@ export function VideoCell({
         video.currentTime = startTime;
       }
     }
-  }, [isPlaying, isGlobalMuted, isMuted, volume, masterVolume, cellState.isLooping, cellState.playbackRate, index, duration, startTime]);
+  }, [isGlobalMuted, isMuted, volume, masterVolume, cellState.isLooping, cellState.playbackRate, index, duration, startTime]);
 
   const toggleIndividualPlay = (e?: React.MouseEvent) => {
     e?.stopPropagation();
@@ -150,6 +158,12 @@ export function VideoCell({
       e.stopPropagation();
       updateGridState(index, { isMuted: !isMuted });
   }
+  
+  const handleDoubleClick = () => {
+    if (media) {
+      onFullscreen();
+    }
+  };
 
   return (
     <div 
@@ -165,6 +179,7 @@ export function VideoCell({
         onDrop={onSlotDrop}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
+        onDoubleClick={handleDoubleClick}
     >
       {media ? (
         <div className="w-full h-full relative flex flex-col">
@@ -183,7 +198,7 @@ export function VideoCell({
             </Button>
           </div>
 
-          <div className="w-full flex-grow relative overflow-hidden" onClick={() => toggleIndividualPlay()}>
+          <div className="w-full flex-grow relative overflow-hidden" onClick={toggleIndividualPlay}>
             <video
               id={`video-${index}`}
               ref={videoRef}
@@ -205,58 +220,62 @@ export function VideoCell({
             </div>
           </div>
           
-          <div 
-            className={cn(
-              "absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-black/70 to-transparent flex flex-col justify-end p-2 gap-1.5 transition-opacity",
-              isHovered ? "opacity-100" : "opacity-0"
+          <AnimatePresence>
+            {isHovered && (
+            <motion.div 
+                initial={{ y: "100%", opacity: 0 }}
+                animate={{ y: "0%", opacity: 1 }}
+                exit={{ y: "100%", opacity: 0 }}
+                transition={{ duration: 0.2, ease: "easeInOut" }}
+                className={cn(
+                  "absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent flex flex-col justify-end p-2 gap-1.5"
+                )}
+                onClick={e => e.stopPropagation()}
+            >
+                <Slider
+                    value={[progress]}
+                    min={startTime}
+                    max={duration || 1}
+                    step={0.1}
+                    onValueChange={handleIndividualSeek}
+                    className="h-1.5 cursor-pointer"
+                    onClick={e => e.stopPropagation()}
+                />
+                <div className="flex justify-between items-center">
+                    <div className="flex items-center gap-1">
+                        <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7 text-white hover:bg-white/20 hover:text-white" onClick={toggleIndividualPlay}>
+                            {isPlaying ? <Pause className="h-4 w-4 fill-white"/> : <Play className="h-4 w-4 fill-white"/>}
+                        </Button></TooltipTrigger><TooltipContent side="top"><p>{isPlaying ? 'Pause' : 'Play'}</p></TooltipContent></Tooltip>
+                        
+                        <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7 text-white hover:bg-white/20 hover:text-white" onClick={toggleMute}>
+                            {isMuted ? <VolumeX className="h-4 w-4"/> : <Volume2 className="h-4 w-4"/>}
+                        </Button></TooltipTrigger><TooltipContent side="top"><p>{isMuted ? 'Unmute' : 'Mute'}</p></TooltipContent></Tooltip>
+                    </div>
+                    <span className="text-xs font-mono text-white bg-black/40 px-1.5 py-0.5 rounded-sm tabular-nums">{formatTime(progress)} / {formatTime(duration)}</span>
+                    <div className="flex items-center gap-0.5">
+                        <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7 text-white hover:bg-white/20 hover:text-white" onClick={handleSetStartTime}>
+                        <Home className="h-4 w-4" />
+                        </Button></TooltipTrigger><TooltipContent side="top"><p>Set Start Point (S)</p></TooltipContent></Tooltip>
+                        
+                        <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7 text-white hover:bg-white/20 hover:text-white" onClick={handleSyncClick}>
+                        <Link className="h-4 w-4" />
+                        </Button></TooltipTrigger><TooltipContent side="top"><p>Sync all to this time</p></TooltipContent></Tooltip>
+                        
+                        <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" className={cn("h-7 w-7 text-white hover:bg-white/20 hover:text-white", isActive && "bg-primary/50 text-white")} onClick={handleFocusClick}>
+                        <Focus className="h-4 w-4" />
+                        </Button></TooltipTrigger><TooltipContent side="top"><p>Toggle Focus ({index+1})</p></TooltipContent></Tooltip>
+                        
+                        <VideoCellPopover
+                            index={index}
+                            cellState={cellState}
+                            updateGridState={updateGridState}
+                            onSnapshot={() => onSnapshot(index)}
+                        />
+                    </div>
+                </div>
+            </motion.div>
             )}
-            onClick={e => e.stopPropagation()}
-           >
-            <div className="flex justify-between items-center">
-                <div className="flex items-center gap-1">
-                    <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7 text-white hover:bg-white/20 hover:text-white" onClick={toggleIndividualPlay}>
-                        {isPlaying ? <Pause className="h-4 w-4 fill-white"/> : <Play className="h-4 w-4 fill-white"/>}
-                    </Button></TooltipTrigger><TooltipContent side="top"><p>{isPlaying ? 'Pause' : 'Play'}</p></TooltipContent></Tooltip>
-                    
-                    <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7 text-white hover:bg-white/20 hover:text-white" onClick={toggleMute}>
-                        {isMuted ? <VolumeX className="h-4 w-4"/> : <Volume2 className="h-4 w-4"/>}
-                    </Button></TooltipTrigger><TooltipContent side="top"><p>{isMuted ? 'Unmute' : 'Mute'}</p></TooltipContent></Tooltip>
-                </div>
-                <span className="text-xs font-mono text-white bg-black/40 px-1.5 py-0.5 rounded-sm tabular-nums">{formatTime(progress)} / {formatTime(duration)}</span>
-                <div className="flex items-center gap-0.5">
-                    <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7 text-white hover:bg-white/20 hover:text-white" onClick={handleSetStartTime}>
-                      <Home className="h-4 w-4" />
-                    </Button></TooltipTrigger><TooltipContent side="top"><p>Set Start Point (S)</p></TooltipContent></Tooltip>
-                    
-                    <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7 text-white hover:bg-white/20 hover:text-white" onClick={handleSyncClick}>
-                      <Link className="h-4 w-4" />
-                    </Button></TooltipTrigger><TooltipContent side="top"><p>Sync all to this time</p></TooltipContent></Tooltip>
-                    
-                    <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" className={cn("h-7 w-7 text-white hover:bg-white/20 hover:text-white", isActive && "bg-primary/50 text-white")} onClick={handleFocusClick}>
-                      <Focus className="h-4 w-4" />
-                    </Button></TooltipTrigger><TooltipContent side="top"><p>Toggle Focus ({index+1})</p></TooltipContent></Tooltip>
-                    
-                    <VideoCellPopover
-                        index={index}
-                        cellState={cellState}
-                        updateGridState={updateGridState}
-                        onSnapshot={() => onSnapshot(index)}
-                    />
-                </div>
-            </div>
-          </div>
-          <Slider
-              value={[progress]}
-              min={startTime}
-              max={duration || 1}
-              step={0.1}
-              onValueChange={handleIndividualSeek}
-              className={cn(
-                "h-1.5 cursor-pointer absolute bottom-0 left-0 right-0",
-                isHovered ? "opacity-100" : "opacity-0"
-              )}
-              onClick={e => e.stopPropagation()}
-          />
+          </AnimatePresence>
         </div>
       ) : (
         <Button variant="ghost" onClick={() => handleOpenDialog(index)} className="flex flex-col h-32 w-48 gap-2 text-neutral-400 border-2 border-dashed border-neutral-700 hover:bg-neutral-800 hover:text-white hover:border-primary">
@@ -268,3 +287,5 @@ export function VideoCell({
     </div>
   );
 }
+
+    

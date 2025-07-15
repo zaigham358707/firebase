@@ -22,6 +22,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { StateManagerPopover } from "./state-manager-popover";
+import { CellFullscreenPlayer } from "./cell-fullscreen-player";
 
 export type GridType = "1x1" | "2x1" | "1x2" | "2x2" | "3x2" | "3x3" | "4x3" | "4x4";
 
@@ -81,6 +82,8 @@ export function GridPlayer({ allMediaFiles, processFiles }: { allMediaFiles: Med
 
   const [dragOverSlot, setDragOverSlot] = React.useState<number | null>(null);
   const [draggedSlot, setDraggedSlot] = React.useState<number | null>(null);
+  
+  const [fullscreenCellIndex, setFullscreenCellIndex] = React.useState<number | null>(null);
 
   const videoRefs = React.useRef<(HTMLVideoElement | null)[]>([]);
   const { toast } = useToast();
@@ -353,7 +356,7 @@ export function GridPlayer({ allMediaFiles, processFiles }: { allMediaFiles: Med
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isMasterPlaying, masterProgress, maxDuration, gridState]);
 
-  const handleSnapshot = (index: number) => {
+  const onSnapshot = (index: number) => {
     const video = videoRefs.current[index];
     const media = gridState[index].media;
     if (!video || !media) return;
@@ -457,6 +460,11 @@ export function GridPlayer({ allMediaFiles, processFiles }: { allMediaFiles: Med
     toast({ title: "Saved State Deleted" });
   };
 
+  const fullscreenMedia = React.useMemo(() => {
+    return gridState.map((cell, index) => ({...cell, originalIndex: index}))
+                     .filter(cell => cell.media) as (VideoCellState & { originalIndex: number })[];
+  }, [gridState]);
+
   return (
     <TooltipProvider>
     <div ref={playerRef} className="flex flex-col h-full bg-neutral-950 text-white" onDrop={handleDrop} onDragOver={handleDragOver}>
@@ -501,7 +509,8 @@ export function GridPlayer({ allMediaFiles, processFiles }: { allMediaFiles: Med
                     activeVideoSlot={activeVideoSlot}
                     setActiveVideoSlot={setActiveVideoSlot}
                     handleSyncAllToTime={handleSyncAllToTime}
-                    onSnapshot={handleSnapshot}
+                    onSnapshot={onSnapshot}
+                    onFullscreen={() => setFullscreenCellIndex(index)}
                     isDragOver={dragOverSlot === index}
                     setDragOver={setDragOverSlot}
                     onSlotDrop={(e) => handleSlotDrop(e, index)}
@@ -549,7 +558,17 @@ export function GridPlayer({ allMediaFiles, processFiles }: { allMediaFiles: Med
             setSnapshots={setSnapshots}
         />
         <HelpDialog isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
+         {fullscreenCellIndex !== null && (
+            <CellFullscreenPlayer 
+                mediaCells={fullscreenMedia}
+                initialIndex={fullscreenMedia.findIndex(cell => cell.originalIndex === fullscreenCellIndex)}
+                onClose={() => setFullscreenCellIndex(null)}
+                updateGridState={updateGridState}
+            />
+        )}
     </div>
     </TooltipProvider>
   );
 }
+
+    
