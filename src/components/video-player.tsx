@@ -22,9 +22,7 @@ import {
   VolumeX,
   Maximize,
   Minimize,
-  FastForward,
   Clock,
-  Captions,
   Scissors,
   X,
 } from "lucide-react";
@@ -38,6 +36,7 @@ interface VideoPlayerProps {
 
 export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
   const videoRef = React.useRef<HTMLVideoElement>(null);
+  const playerRef = React.useRef<HTMLDivElement>(null);
   const [isPlaying, setIsPlaying] = React.useState(true);
   const [volume, setVolume] = React.useState(1);
   const [playbackRate, setPlaybackRate] = React.useState(1);
@@ -53,7 +52,9 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
     const video = videoRef.current;
     if (video) {
       const updateProgress = () => {
-        setProgress(video.currentTime / video.duration);
+        if (video.duration > 0) {
+          setProgress(video.currentTime / video.duration);
+        }
       };
       const setVideoDuration = () => {
         setDuration(video.duration);
@@ -67,19 +68,27 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
     }
   }, []);
 
-  const hideControls = () => {
+  const hideControls = React.useCallback(() => {
     if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
     controlsTimeoutRef.current = setTimeout(() => {
         if(isPlaying) setShowControls(false);
     }, 3000);
-  };
+  }, [isPlaying]);
   
   React.useEffect(() => {
     hideControls();
     return () => {
         if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
     }
-  }, [isPlaying]);
+  }, [isPlaying, hideControls]);
+  
+  React.useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(!!document.fullscreenElement);
+    };
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+  }, []);
 
   const togglePlay = () => setIsPlaying((p) => !p);
 
@@ -102,34 +111,35 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
   };
 
   const handleProgressChange = (value: number[]) => {
-    if (videoRef.current) {
-      videoRef.current.currentTime = value[0] * duration;
+    const newProgress = value[0];
+    if (videoRef.current && duration > 0) {
+      videoRef.current.currentTime = newProgress * duration;
+      setProgress(newProgress);
     }
   };
   
   const toggleFullscreen = () => {
-    const playerElement = document.getElementById("video-player-container");
+    const playerElement = playerRef.current;
     if (!playerElement) return;
 
     if (!document.fullscreenElement) {
       playerElement.requestFullscreen().catch(err => {
         alert(`Error attempting to enable full-screen mode: ${err.message} (${err.name})`);
       });
-      setIsFullscreen(true);
     } else {
       document.exitFullscreen();
-      setIsFullscreen(false);
     }
   };
 
   return (
     <Dialog open={true} onOpenChange={onClose}>
-      <DialogContent className="p-0 border-0 max-w-4xl bg-black/80 backdrop-blur-md" id="video-player-container">
+      <DialogContent className="p-0 border-0 max-w-6xl w-full h-[90vh] bg-black flex overflow-hidden">
         <DialogTitle asChild>
             <VisuallyHidden>{media.title}</VisuallyHidden>
         </DialogTitle>
         <div 
-          className="relative aspect-video w-full group"
+          ref={playerRef}
+          className="relative w-full h-full group bg-black flex items-center justify-center"
           onMouseMove={() => {
             setShowControls(true);
             hideControls();
@@ -141,7 +151,7 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
           <video
             ref={videoRef}
             src={media.url}
-            className="w-full h-full"
+            className="w-full h-auto max-h-full"
             autoPlay
             onClick={togglePlay}
           />
@@ -151,7 +161,8 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="absolute inset-0 bg-black/30 pointer-events-none"
+              transition={{duration: 0.2}}
+              className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent pointer-events-none"
             >
               <div className="absolute top-4 right-4 z-10 pointer-events-auto">
                  <Button variant="ghost" size="icon" onClick={onClose} className="text-white hover:bg-white/20 hover:text-white">
@@ -163,8 +174,9 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
                   <Slider
                     value={[progress]}
                     max={1}
-                    step={0.01}
+                    step={0.001}
                     onValueChange={handleProgressChange}
+                    className="h-2"
                   />
                   <div className="flex justify-between items-center text-white">
                     <div className="flex items-center gap-4">
@@ -177,7 +189,7 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
                         {isPlaying ? <Pause /> : <Play />}
                       </Button>
                       <div className="flex items-center gap-2 w-32">
-                        <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white">
+                        <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white" onClick={() => handleVolumeChange([volume > 0 ? 0 : 1])}>
                             {volume === 0 ? <VolumeX/> : volume < 0.5 ? <Volume1/> : <Volume2/>}
                         </Button>
                         <Slider
@@ -187,7 +199,7 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
                           onValueChange={handleVolumeChange}
                         />
                       </div>
-                      <span className="text-xs">{new Date(progress * duration * 1000).toISOString().substr(14, 5)} / {new Date(duration * 1000).toISOString().substr(14, 5)}</span>
+                      <span className="text-xs font-mono">{new Date(progress * duration * 1000).toISOString().substr(14, 5)} / {new Date(duration * 1000).toISOString().substr(14, 5)}</span>
                     </div>
                     <div className="flex items-center gap-2">
                       <MarkClipPopover 

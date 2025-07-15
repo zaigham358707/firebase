@@ -36,7 +36,7 @@ import { VideoPlayer } from "./video-player";
 import { ImageViewer } from "./image-viewer";
 import { CategorySuggestion } from "./category-suggestion";
 
-type View = "dashboard" | "favorites" | "fav-parts" | "scenes" | Category | 'search';
+type View = "dashboard" | "favorites" | "fav-parts" | Category | 'search';
 
 export function Dashboard() {
   const [mediaFiles, setMediaFiles] = React.useState<MediaFile[]>(initialMedia);
@@ -59,12 +59,13 @@ export function Dashboard() {
 
     const newMediaFiles: MediaFile[] = Array.from(files).map(file => {
       const fileType = file.type.startsWith('video') ? 'video' : file.type.startsWith('image') ? 'image' : 'audio';
+      const objectUrl = URL.createObjectURL(file);
       const newMedia: MediaFile = {
         id: `local-${Date.now()}-${file.name}`,
         type: fileType,
         title: file.name,
-        url: URL.createObjectURL(file),
-        thumbnailUrl: fileType !== 'audio' ? URL.createObjectURL(file) : undefined,
+        url: objectUrl,
+        thumbnailUrl: fileType === 'image' ? objectUrl : undefined, // Only use object URL for images
         category: 'Uncategorized',
         tags: ['new', 'local'],
         isFavorite: false,
@@ -122,7 +123,6 @@ export function Dashboard() {
     if (activeView === "dashboard") return "Dashboard";
     if (activeView === "favorites") return "Favorites";
     if (activeView === "fav-parts") return "Favorite Parts";
-    if (activeView === "scenes") return "Scenes";
     if (searchQuery) return `Search results for "${searchQuery}"`;
     if (typeof activeView === "object" && "name" in activeView) return activeView.name;
     return "MediaVerse";
@@ -188,11 +188,6 @@ export function Dashboard() {
             >
               {activeView === "fav-parts" ? (
                 <FavPartsList favParts={favParts} mediaFiles={mediaFiles} onSelectMedia={setSelectedMedia}/>
-              ) : activeView === "scenes" ? (
-                 <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
-                    <h2 className="text-2xl font-semibold">Scenes Coming Soon</h2>
-                    <p>This section will contain scenes from your media.</p>
-                </div>
               ) : (
                 <MediaGrid
                   mediaFiles={filteredMedia}
