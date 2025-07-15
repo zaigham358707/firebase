@@ -6,7 +6,7 @@ export interface Category {
   count: number;
 }
 
-export type View = 'dashboard' | 'favorites' | 'fav-parts' | 'recent' | 'large-files' | 'duplicates' | 'untagged' | 'trending' | Category | 'search';
+export type View = 'dashboard' | 'favorites' | 'fav-parts' | 'recent' | 'large-files' | 'duplicates' | 'untagged' | 'trending' | 'comparison' | Category | 'search';
 
 export interface MediaFile {
   id: string;

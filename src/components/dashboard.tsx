@@ -32,6 +32,7 @@ import { ImageViewer } from "./image-viewer";
 import { CategorySuggestion } from "./category-suggestion";
 import { SettingsDialog } from "./settings-dialog";
 import { GridSettingsPopover } from "./grid-settings-popover";
+import { GridPlayer } from "./grid-player";
 
 async function generateVideoThumbnail(file: File): Promise<{ thumbnailUrl: string, resolution: string, duration: number }> {
     return new Promise((resolve) => {
@@ -223,7 +224,7 @@ export function Dashboard() {
       media = media.filter((file) => file.isFavorite);
     } else if (typeof activeView === "object" && "id" in activeView) {
       media = media.filter((file) => file.category === activeView.name);
-    } else if (typeof activeView === 'string' && activeView !== 'dashboard') {
+    } else if (typeof activeView === 'string' && activeView !== 'dashboard' && activeView !== 'comparison') {
         let smartFilteredMedia = [...media];
         switch(activeView) {
             case 'recent':
@@ -315,6 +316,7 @@ export function Dashboard() {
     if (activeView === "duplicates") return "Duplicates";
     if (activeView === "untagged") return "Untagged";
     if (activeView === "trending") return "Trending";
+    if (activeView === "comparison") return "Grid Player";
     if (searchQuery) return `Search results for "${searchQuery}"`;
     if (typeof activeView === "object" && "name" in activeView) return activeView.name;
     return "MediaVerse";
@@ -353,7 +355,7 @@ export function Dashboard() {
         <SidebarHeader className="h-16 flex flex-row items-center justify-between border-b px-4 lg:px-6 bg-card">
           <div className="flex items-center gap-4">
             <h1 className="text-lg font-headline font-semibold">{getHeaderTitle()}</h1>
-            {isFilteredView && (
+            {isFilteredView && activeView !== 'comparison' && (
                  <Button variant="ghost" size="sm" onClick={resetFilters} className="text-muted-foreground">
                     <XCircle className="w-4 h-4 mr-2"/>
                     Clear
@@ -361,37 +363,40 @@ export function Dashboard() {
             )}
           </div>
           <div className="flex items-center gap-2">
-            <div className="relative w-full max-w-sm hidden md:block">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input type="search" placeholder="Search files, folders..." className="pl-9 bg-background border-2 border-background focus:border-primary transition-colors" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
-            </div>
+            {activeView !== 'comparison' && (
+              <>
+                <div className="relative w-full max-w-sm hidden md:block">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input type="search" placeholder="Search files, folders..." className="pl-9 bg-background border-2 border-background focus:border-primary transition-colors" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+                </div>
 
-            <div className="flex items-center gap-1 rounded-md bg-muted p-1">
-                <Button variant={layout === 'grid' ? 'secondary' : 'ghost'} size="icon" onClick={() => setLayout('grid')}>
-                    <LayoutGrid className="h-4 w-4"/>
+                <div className="flex items-center gap-1 rounded-md bg-muted p-1">
+                    <Button variant={layout === 'grid' ? 'secondary' : 'ghost'} size="icon" onClick={() => setLayout('grid')}>
+                        <LayoutGrid className="h-4 w-4"/>
+                    </Button>
+                    <Button variant={layout === 'list' ? 'secondary' : 'ghost'} size="icon" onClick={() => setLayout('list')}>
+                        <List className="h-4 w-4"/>
+                    </Button>
+                </div>
+
+                <Button variant="default" onClick={() => fileInputRef.current?.click()} disabled={isUploading}>
+                  {isUploading ? <Loader2 className="h-4 w-4 mr-2 animate-spin"/> : <Upload className="h-4 w-4 mr-2"/>}
+                  {isUploading ? 'Uploading...' : 'Upload'}
                 </Button>
-                <Button variant={layout === 'list' ? 'secondary' : 'ghost'} size="icon" onClick={() => setLayout('list')}>
-                    <List className="h-4 w-4"/>
-                </Button>
-            </div>
-
-            <Button variant="default" onClick={() => fileInputRef.current?.click()} disabled={isUploading}>
-              {isUploading ? <Loader2 className="h-4 w-4 mr-2 animate-spin"/> : <Upload className="h-4 w-4 mr-2"/>}
-              {isUploading ? 'Uploading...' : 'Upload'}
-            </Button>
-             <input
-                type="file"
-                ref={fileInputRef}
-                onChange={handleFileUpload}
-                className="hidden"
-                multiple
-                accept="video/*,image/*,audio/*,application/pdf,application/zip,application/x-rar-compressed,application/x-7z-compressed"
-            />
-            
-            <GridSettingsPopover settings={settings} setSettings={setSettings}>
-                <Button variant="ghost" size="icon"><SlidersHorizontal /></Button>
-            </GridSettingsPopover>
-
+                 <input
+                    type="file"
+                    ref={fileInputRef}
+                    onChange={handleFileUpload}
+                    className="hidden"
+                    multiple
+                    accept="video/*,image/*,audio/*,application/pdf,application/zip,application/x-rar-compressed,application/x-7z-compressed"
+                />
+                
+                <GridSettingsPopover settings={settings} setSettings={setSettings}>
+                    <Button variant="ghost" size="icon"><SlidersHorizontal /></Button>
+                </GridSettingsPopover>
+              </>
+            )}
           </div>
         </SidebarHeader>
         <SidebarContent className="p-4 lg:p-6 bg-background">
@@ -409,6 +414,10 @@ export function Dashboard() {
                   mediaFiles={mediaFiles} 
                   onPlayClip={handlePlayClip}
                   settings={settings}
+                />
+              ) : activeView === 'comparison' ? (
+                <GridPlayer
+                  mediaFiles={mediaFiles.filter(f => f.type === 'video')}
                 />
               ) : (
                 <MediaGrid

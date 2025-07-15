@@ -21,7 +21,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { MediaVerseLogo } from "./media-verse-logo";
-import { Home, Star, Film, Folder, Settings, Search, Plus, Bot, FileVideo, FileImage, FileAudio, FileText, Archive, Clock, Sparkles, Copy, Tags, BarChart2 } from "lucide-react";
+import { Home, Star, Film, Folder, Settings, Search, Plus, Bot, FileVideo, FileImage, FileAudio, FileText, Archive, Clock, Sparkles, Copy, Tags, BarChart2, LayoutGrid } from "lucide-react";
 import type { Category, View } from "@/types";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -91,7 +91,7 @@ export function MediaVerseSidebar({
         
         <SidebarSeparator className="my-2" />
         
-        <div className="px-4 text-xs font-semibold text-muted-foreground mb-2 group-data-[collapsible=icon]:hidden">FILE TYPES</div>
+        <div className="px-4 text-xs font-semibold text-muted-foreground mb-2 group-data-[collapsible=icon]:hidden">VIEWS</div>
 
         <SidebarMenu>
           <SidebarMenuItem>
@@ -104,6 +104,23 @@ export function MediaVerseSidebar({
               <span>All Files</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              onClick={() => setActiveView("comparison")}
+              isActive={isViewActive("comparison")}
+              tooltip="Grid Player"
+            >
+              <LayoutGrid />
+              <span>Grid Player</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+
+        <SidebarSeparator className="my-2" />
+        
+        <div className="px-4 text-xs font-semibold text-muted-foreground mb-2 group-data-[collapsible=icon]:hidden">FILE TYPES</div>
+
+        <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
               onClick={() => handleFilterClick("video")}
