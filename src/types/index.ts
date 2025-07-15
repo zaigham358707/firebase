@@ -53,3 +53,5 @@ export interface AppSettings {
     defaultSort: 'createdAt-desc' | 'createdAt-asc' | 'title-asc' | 'title-desc' | 'size-asc' | 'size-desc';
     thumbnailFit: 'cover' | 'contain';
 }
+
+    

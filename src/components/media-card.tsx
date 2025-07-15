@@ -5,7 +5,7 @@ import Image from "next/image";
 import { Card, CardContent, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import type { MediaFile, AppSettings } from "@/types";
+import type { MediaFile, AppSettings, FavPart } from "@/types";
 import {
   MoreVertical,
   Video,
@@ -33,6 +33,7 @@ interface MediaCardProps {
   onSelectMedia: (media: MediaFile) => void;
   onToggleFavorite: (id: string) => void;
   onSuggestCategory: (media: MediaFile) => void;
+  onPlayClip?: (clip: FavPart) => void;
 }
 
 const getResolutionTier = (resolution?: string) => {
@@ -210,3 +211,5 @@ export function MediaCard({
     </Card>
   );
 }
+
+    

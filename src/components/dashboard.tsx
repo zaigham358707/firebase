@@ -404,7 +404,12 @@ export function Dashboard() {
               transition={{ duration: settings.enableAnimations ? (settings.animationSpeed === 'fast' ? 0.1 : settings.animationSpeed === 'slow' ? 0.5 : 0.2) : 0 }}
             >
               {activeView === "fav-parts" ? (
-                <FavPartsList favParts={favParts} mediaFiles={mediaFiles} onPlayClip={handlePlayClip}/>
+                <FavPartsList 
+                  favParts={favParts} 
+                  mediaFiles={mediaFiles} 
+                  onPlayClip={handlePlayClip}
+                  settings={settings}
+                />
               ) : (
                 <MediaGrid
                   mediaFiles={filteredMedia}
@@ -456,3 +461,5 @@ export function Dashboard() {
     </SidebarProvider>
   );
 }
+
+    
