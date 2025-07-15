@@ -3,13 +3,12 @@
 
 import * as React from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "./ui/separator";
 import type { AppSettings } from "@/types";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
-import { SlidersHorizontal } from "lucide-react";
+import { Checkbox } from "./ui/checkbox";
 
 interface GridSettingsPopoverProps {
   children: React.ReactNode;
@@ -33,14 +32,14 @@ export function GridSettingsPopover({ children, settings, setSettings }: GridSet
       <PopoverContent className="w-80">
         <div className="grid gap-4">
           <div className="space-y-2">
-            <h4 className="font-medium leading-none">Grid Layout Settings</h4>
+            <h4 className="font-medium leading-none">Grid Display Options</h4>
             <p className="text-sm text-muted-foreground">
               Customize the appearance of the media grid.
             </p>
           </div>
           <Separator />
           <div className="grid gap-y-4">
-             <SettingItem label="Media Card Size" description="How large should the media cards be?">
+             <SettingItem label="Card Size" description="How large should the media cards be?">
                  <RadioGroup 
                     value={settings.cardSize} 
                     onValueChange={(value) => handleSettingChange('cardSize', value as 'small' | 'medium' | 'large' | 'extralarge')}
@@ -85,6 +84,19 @@ export function GridSettingsPopover({ children, settings, setSettings }: GridSet
                 </RadioGroup>
             </SettingItem>
             <Separator />
+            <div className="space-y-2">
+                <Label>Displayed Info</Label>
+                <p className="text-xs text-muted-foreground -mt-2">Choose what metadata to show on cards.</p>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-2 pt-1">
+                    <SwitchWithLabel checked={settings.showTags} onCheckedChange={(val) => handleSettingChange('showTags', val)}>Show Tags</SwitchWithLabel>
+                    <SwitchWithLabel checked={settings.showSize} onCheckedChange={(val) => handleSettingChange('showSize', val)}>Show Size</SwitchWithLabel>
+                    <SwitchWithLabel checked={settings.showDate} onCheckedChange={(val) => handleSettingChange('showDate', val)}>Show Date</SwitchWithLabel>
+                    <SwitchWithLabel checked={settings.showResolution} onCheckedChange={(val) => handleSettingChange('showResolution', val)}>Show Resolution</SwitchWithLabel>
+                    <SwitchWithLabel checked={settings.showDuration} onCheckedChange={(val) => handleSettingChange('showDuration', val)}>Show Duration</SwitchWithLabel>
+                    <SwitchWithLabel checked={settings.showCategory} onCheckedChange={(val) => handleSettingChange('showCategory', val)}>Show Category</SwitchWithLabel>
+                </div>
+            </div>
+            <Separator />
              <SettingItem label="Default Sort Order" description="How files are sorted by default.">
                 <Select value={settings.defaultSort} onValueChange={(value) => handleSettingChange('defaultSort', value)}>
                     <SelectTrigger className="w-full">
@@ -116,5 +128,12 @@ const SettingItem = ({label, description, children}: {label: string, description
         <div className="flex-shrink-0 pt-1">
             {children}
         </div>
+    </div>
+)
+
+const SwitchWithLabel = ({checked, onCheckedChange, children}: {checked: boolean, onCheckedChange: (val: boolean) => void, children: React.ReactNode}) => (
+    <div className="flex items-center space-x-2">
+        <Checkbox id={`pop-${children as string}`} checked={checked} onCheckedChange={onCheckedChange} />
+        <Label htmlFor={`pop-${children as string}`} className="text-sm font-normal cursor-pointer">{children}</Label>
     </div>
 )
