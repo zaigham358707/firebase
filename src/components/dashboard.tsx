@@ -224,35 +224,36 @@ export function Dashboard() {
     } else if (typeof activeView === "object" && "id" in activeView) {
       media = media.filter((file) => file.category === activeView.name);
     } else if (typeof activeView === 'string' && activeView !== 'dashboard') {
+        let smartFilteredMedia = [...media];
         switch(activeView) {
             case 'recent':
-                media.sort((a,b) => new Date(b.metadata.createdAt).getTime() - new Date(a.metadata.createdAt).getTime());
-                media = media.slice(0, 20); // Show 20 most recent
+                smartFilteredMedia.sort((a,b) => new Date(b.metadata.createdAt).getTime() - new Date(a.metadata.createdAt).getTime());
+                media = smartFilteredMedia.slice(0, 20); // Show 20 most recent
                 break;
             case 'large-files':
-                media.sort((a, b) => b.metadata.size - a.metadata.size);
-                media = media.filter(f => f.metadata.size > 10 * 1024 * 1024); // > 10MB
+                smartFilteredMedia.sort((a, b) => b.metadata.size - a.metadata.size);
+                media = smartFilteredMedia.filter(f => f.metadata.size > 10 * 1024 * 1024); // > 10MB
                 break;
             case 'untagged':
-                 media = media.filter(f => f.tags.length === 0 || (f.tags.length === 2 && f.tags.includes('new') && f.tags.includes('local')));
+                 media = smartFilteredMedia.filter(f => f.tags.length === 0 || (f.tags.length === 2 && f.tags.includes('new') && f.tags.includes('local')));
                 break;
             case 'duplicates':
                 // Note: a more robust duplicate detection would use file hashes.
                 // For now, we use title and size as a proxy.
                 const seen = new Set();
                 const duplicates = new Set();
-                media.forEach(f => {
+                smartFilteredMedia.forEach(f => {
                     const key = `${f.title}|${f.metadata.size}`;
                     if (seen.has(key)) {
                         duplicates.add(key);
                     }
                     seen.add(key);
                 });
-                media = media.filter(f => duplicates.has(`${f.title}|${f.metadata.size}`));
+                media = smartFilteredMedia.filter(f => duplicates.has(`${f.title}|${f.metadata.size}`));
                 break;
             case 'trending':
                  // Placeholder for trending logic. For now, just show favorites.
-                 media = media.filter(f => f.isFavorite).sort((a,b) => Math.random() - 0.5);
+                 media = smartFilteredMedia.filter(f => f.isFavorite).sort((a,b) => Math.random() - 0.5);
                 break;
         }
     }
