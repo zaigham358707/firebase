@@ -10,7 +10,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { Grid, X, RotateCcw, Play, Pause, Volume2, Volume1, VolumeX } from "lucide-react";
+import { Grid, X, RotateCcw, Play, Pause, Volume2, Volume1, VolumeX, Maximize, Minimize } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
 import { Tooltip, TooltipTrigger, TooltipContent } from "./ui/tooltip";
 import type { GridType } from "./grid-player";
@@ -30,6 +30,8 @@ interface GridPlayerControlsProps {
     setIsGlobalMuted: (muted: boolean) => void;
     masterVolume: number;
     setMasterVolume: (volume: number) => void;
+    toggleFullscreen: () => void;
+    isFullscreen: boolean;
 }
 
 const formatTime = (timeInSeconds: number) => {
@@ -53,7 +55,9 @@ export function GridPlayerControls({
     isGlobalMuted,
     setIsGlobalMuted,
     masterVolume,
-    setMasterVolume
+    setMasterVolume,
+    toggleFullscreen,
+    isFullscreen
 }: GridPlayerControlsProps) {
   return (
     <div className="flex-shrink-0 flex flex-col gap-2 p-3 mt-auto bg-card border-t">
@@ -69,7 +73,7 @@ export function GridPlayerControls({
             <span className="text-xs font-mono text-muted-foreground w-14 text-center">{formatTime(maxDuration)}</span>
         </div>
         <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 w-32">
+            <div className="flex items-center gap-2 w-48">
                 <Grid className="w-4 h-4 text-muted-foreground ml-2"/>
                 <Select value={gridType} onValueChange={(v) => setGridType(v as GridType)}>
                     <SelectTrigger className="w-[100px] h-9">
@@ -85,7 +89,7 @@ export function GridPlayerControls({
                 </Select>
             </div>
             <div className="flex items-center gap-2">
-                <Tooltip><TooltipTrigger asChild><Button onClick={handleSyncAll} variant="ghost" size="icon"><RotateCcw className="h-4 w-4" /></Button></TooltipTrigger><TooltipContent><p>Sync all to 0:00</p></TooltipContent></Tooltip>
+                <Tooltip><TooltipTrigger asChild><Button onClick={handleSyncAll} variant="ghost" size="icon"><RotateCcw className="h-4 w-4" /></Button></TooltipTrigger><TooltipContent><p>Sync all to 0:00 (R)</p></TooltipContent></Tooltip>
                 <Tooltip><TooltipTrigger asChild><Button onClick={handleClearAll} variant="ghost" size="icon"><X className="h-4 w-4" /></Button></TooltipTrigger><TooltipContent><p>Clear All Slots</p></TooltipContent></Tooltip>
                 
                 <div className="w-px h-6 bg-border mx-2" />
@@ -94,7 +98,7 @@ export function GridPlayerControls({
                     {isMasterPlaying ? <Pause className="h-6 w-6" /> : <Play className="h-6 w-6" />}
                 </Button>
             </div>
-            <div className="flex items-center gap-2 w-32 justify-end">
+            <div className="flex items-center gap-2 w-48 justify-end">
                 <Button onClick={() => setIsGlobalMuted(!isGlobalMuted)} variant="ghost" size="icon">
                     {isGlobalMuted ? <VolumeX /> : masterVolume === 0 ? <VolumeX /> : masterVolume < 0.5 ? <Volume1 /> : <Volume2 />}
                 </Button>
@@ -108,6 +112,11 @@ export function GridPlayerControls({
                     }}
                     className="w-24"
                 />
+                 <Tooltip><TooltipTrigger asChild>
+                    <Button onClick={toggleFullscreen} variant="ghost" size="icon">
+                        {isFullscreen ? <Minimize className="h-5 w-5"/> : <Maximize className="h-5 w-5"/>}
+                    </Button>
+                </TooltipTrigger><TooltipContent><p>{isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'} (F)</p></TooltipContent></Tooltip>
             </div>
         </div>
     </div>

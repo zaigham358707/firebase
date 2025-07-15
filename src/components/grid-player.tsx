@@ -44,6 +44,9 @@ export const initialCellState: VideoCellState = {
 export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
   const [gridType, setGridType] = React.useState<GridType>("2x2");
   const [gridState, setGridState] = React.useState<VideoCellState[]>([]);
+  
+  const playerRef = React.useRef<HTMLDivElement>(null);
+  const [isFullscreen, setIsFullscreen] = React.useState(false);
 
   const [isDialogOpen, setIsDialogOpen] = React.useState(false);
   const [activeSlot, setActiveSlot] = React.useState<number | null>(null);
@@ -193,9 +196,80 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
       }
   }, [gridState]); // This dependency array is correct because updateGridState is stable
 
+   const toggleFullscreen = () => {
+    const elem = playerRef.current;
+    if (!elem) return;
+
+    if (!document.fullscreenElement) {
+      elem.requestFullscreen().catch(err => {
+        alert(`Error attempting to enable full-screen mode: ${err.message} (${err.name})`);
+      });
+    } else {
+      document.exitFullscreen();
+    }
+  };
+
+  React.useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(!!document.fullscreenElement);
+    };
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+  }, []);
+
+  // Keyboard shortcuts
+  React.useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Ignore shortcuts if an input field is focused
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      
+      switch(e.key) {
+        case ' ': // Spacebar
+          e.preventDefault();
+          handleMasterPlayPause(!isMasterPlaying);
+          break;
+        case 'ArrowLeft':
+          e.preventDefault();
+          handleMasterSeek([Math.max(0, masterProgress - 5)]);
+          break;
+        case 'ArrowRight':
+          e.preventDefault();
+          handleMasterSeek([Math.min(maxDuration, masterProgress + 5)]);
+          break;
+        case 'm':
+        case 'M':
+          setIsGlobalMuted(prev => !prev);
+          break;
+        case 'f':
+        case 'F':
+            e.preventDefault();
+            toggleFullscreen();
+            break;
+        case 'r':
+        case 'R':
+            e.preventDefault();
+            handleSyncAll();
+            break;
+      }
+
+      // Number keys 1-9 for focusing video
+      const keyNumber = parseInt(e.key);
+      if (!isNaN(keyNumber) && keyNumber > 0 && keyNumber <= gridState.length) {
+          const index = keyNumber - 1;
+          if (gridState[index].media) {
+              setActiveVideoSlot(prev => (prev === index ? null : index));
+          }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isMasterPlaying, masterProgress, maxDuration, gridState]);
+
+
   return (
     <TooltipProvider>
-    <div className="flex flex-col h-full bg-card">
+    <div ref={playerRef} className="flex flex-col h-full bg-card">
         <div
             className="grid flex-grow gap-px bg-border overflow-hidden"
             style={{ gridTemplateColumns, gridTemplateRows }}
@@ -232,6 +306,8 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
             setIsGlobalMuted={setIsGlobalMuted}
             masterVolume={masterVolume}
             setMasterVolume={setMasterVolume}
+            toggleFullscreen={toggleFullscreen}
+            isFullscreen={isFullscreen}
         />
 
         <SelectMediaDialog
