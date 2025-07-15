@@ -2,12 +2,6 @@
 
 import * as React from "react";
 import { motion } from "framer-motion";
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  VisuallyHidden,
-} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -147,10 +141,16 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
     }
   };
 
+  const backdropVariants = {
+    hidden: { opacity: 0 },
+    visible: { opacity: 1 },
+    exit: { opacity: 0 },
+  };
+
   const playerVariants = {
-    hidden: { scale: 0.8, opacity: 0 },
-    visible: { scale: 1, opacity: 1, transition: { type: "spring", damping: 25, stiffness: 120 } },
-    exit: { scale: 0.8, opacity: 0, transition: { duration: 0.15 } },
+    hidden: { scale: 0.9, opacity: 0 },
+    visible: { scale: 1, opacity: 1, transition: { type: "spring", damping: 30, stiffness: 200 } },
+    exit: { scale: 0.9, opacity: 0, transition: { duration: 0.15 } },
   };
   
   const formatTime = (timeInSeconds: number) => {
@@ -162,27 +162,25 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
   };
 
   return (
-    <Dialog open onOpenChange={onClose}>
-      <DialogContent className="p-0 border-0 bg-transparent shadow-none w-screen h-screen max-w-none">
-        <>
-          <DialogTitle>
-            <VisuallyHidden>{media.title}</VisuallyHidden>
-          </DialogTitle>
-          <motion.div
+    <motion.div
+      variants={backdropVariants}
+      initial="hidden"
+      animate="visible"
+      exit="exit"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-sm"
+      onMouseMove={() => {
+        setShowControls(true);
+        hideControls();
+      }}
+      onMouseLeave={() => {
+        if (isPlaying) hideControls();
+      }}
+    >
+        <motion.div
             ref={playerRef}
             variants={playerVariants}
-            initial="hidden"
-            animate="visible"
-            exit="exit"
-            className="relative w-full h-full group bg-black flex items-center justify-center"
-            onMouseMove={() => {
-              setShowControls(true);
-              hideControls();
-            }}
-            onMouseLeave={() => {
-              if (isPlaying) hideControls();
-            }}
-          >
+            className="relative w-full h-full flex items-center justify-center"
+        >
             <video
               ref={videoRef}
               src={media.url}
@@ -258,10 +256,8 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
                 </div>
               </div>
             </motion.div>
-          </motion.div>
-        </>
-      </DialogContent>
-    </Dialog>
+        </motion.div>
+    </motion.div>
   );
 }
 
@@ -325,6 +321,3 @@ function MarkClipPopover({ mediaId, currentTime, onMarkClip, toast }: {mediaId: 
         </Popover>
     )
 }
-
-    
-
