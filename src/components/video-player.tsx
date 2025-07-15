@@ -30,11 +30,21 @@ import {
   MousePointerClick,
   ChevronLeft,
   ChevronRight,
+  Keyboard,
+  Video,
 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { HelpDialog } from "./help-dialog";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "./ui/accordion";
 import { cn } from "@/lib/utils";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "./ui/select";
+
 
 interface VideoPlayerSettings {
     autoplay: boolean;
@@ -92,7 +102,7 @@ interface VideoPlayerProps {
 
 type FeedbackIconType = 'play' | 'pause' | 'seekForward' | 'seekBackward' | 'volumeUp' | 'volumeDown';
 
-export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerProps) {
+const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerProps) => {
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const playerRef = React.useRef<HTMLDivElement>(null);
   const [isPlaying, setIsPlaying] = React.useState(true);
@@ -172,6 +182,7 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
           setDuration(video.duration);
           if (clip) {
             video.currentTime = clip.startTime;
+            setProgress(clip.startTime);
           }
         }
       };
@@ -200,6 +211,13 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
       video.muted = settings.startMuted;
       setIsMuted(settings.startMuted);
 
+      if (settings.rememberVolume) {
+        const savedVolume = localStorage.getItem('videoPlayerVolume');
+        if (savedVolume) {
+          setVolume(parseFloat(savedVolume));
+        }
+      }
+
       return () => {
         video.removeEventListener("timeupdate", updateProgress);
         video.removeEventListener("loadedmetadata", setVideoDuration);
@@ -210,7 +228,7 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
         video.removeEventListener("leavepictureinpicture", handleLeavePip);
       };
     }
-  }, [media.url, clip, settings.autoplay, settings.loop, settings.defaultPlaybackRate, settings.startMuted, settings.onClipEnd]);
+  }, [media.url, clip, settings.autoplay, settings.loop, settings.defaultPlaybackRate, settings.startMuted, settings.onClipEnd, settings.rememberVolume]);
 
   const hideControls = React.useCallback(() => {
     if (!settings.autoHideControls) {
@@ -245,7 +263,10 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
       if (video.volume !== effectiveVolume) {
         video.volume = effectiveVolume;
       }
-  }, [volume, isMuted])
+      if (settings.rememberVolume) {
+          localStorage.setItem('videoPlayerVolume', String(volume));
+      }
+  }, [volume, isMuted, settings.rememberVolume])
 
   const togglePlay = React.useCallback(() => {
     const video = videoRef.current;
@@ -346,8 +367,9 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!isSeekingWithSwipe.current || !videoRef.current) return;
     const deltaX = e.clientX - swipeSeekStartTime.current;
-    const seekAmount = (deltaX / videoRef.current.clientWidth) * 30;
-    seekRelative(seekAmount);
+    const seekAmount = (deltaX / videoRef.current.clientWidth) * 30; // Seek 30s across screen width
+    const newTime = videoRef.current.currentTime + seekAmount;
+    seek(newTime);
     swipeSeekStartTime.current = e.clientX; 
   };
   
@@ -362,11 +384,16 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
     if (settings.enableSingleClickPlayPause) {
         // Prevent click when it's a double click
         if (e.detail === 1) {
-            setTimeout(() => {
+            const clickTimeout = setTimeout(() => {
                 if (videoRef.current) { // Check if still mounted
                     togglePlay();
                 }
             }, 200);
+            
+            // If double click, clear the single click timeout
+            if (e.detail === 2) {
+                clearTimeout(clickTimeout);
+            }
         }
     }
   };
@@ -374,6 +401,7 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
   const handleWheel = (e: React.WheelEvent) => {
     if (!settings.enableScrollToAdjustVolume) return;
     e.preventDefault();
+    e.stopPropagation();
     const delta = e.deltaY > 0 ? -0.1 : 0.1;
     const newVolume = Math.max(0, Math.min(1, volume + delta));
     setVolume(newVolume);
@@ -409,6 +437,9 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
     volumeUp: <Volume2 className="w-16 h-16" />,
     volumeDown: <Volume1 className="w-16 h-16" />,
   };
+  
+  const clipStartPercent = clip ? (clip.startTime / duration) * 100 : 0;
+  const clipEndPercent = clip ? (clip.endTime / duration) * 100 : 0;
 
   return (
     <>
@@ -484,17 +515,28 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
               </div>
               <div className="absolute bottom-0 left-0 right-0 p-4 z-10 pointer-events-auto">
                 <div className="flex flex-col gap-2">
-                  <Slider
-                    value={[progress]}
-                    min={clip ? clip.startTime : 0}
-                    max={clip ? clip.endTime : duration || 1}
-                    step={0.1}
-                    onValueChange={handleProgressChange}
-                    className="h-1.5 cursor-pointer"
-                    onClick={(e) => e.stopPropagation()}
-                  />
+                  <div className="relative h-1.5 w-full group">
+                    <Slider
+                      value={[progress]}
+                      min={0}
+                      max={duration || 1}
+                      step={0.1}
+                      onValueChange={handleProgressChange}
+                      className="h-full cursor-pointer"
+                      onClick={(e) => e.stopPropagation()}
+                    />
+                    {clip && (
+                       <div 
+                         className="absolute top-0 h-full bg-primary/40 pointer-events-none"
+                         style={{ left: `${clipStartPercent}%`, width: `${clipEndPercent - clipStartPercent}%` }}
+                       >
+                         <div className="absolute -left-1 -top-0.5 w-2 h-2.5 rounded-sm bg-primary" />
+                         <div className="absolute -right-1 -top-0.5 w-2 h-2.5 rounded-sm bg-primary" />
+                       </div>
+                    )}
+                  </div>
                   <div className="flex justify-between items-center text-white">
-                    <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-4" onClick={e => e.stopPropagation()}>
                       {settings.showSkipButtons && <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); seekRelative(-settings.seekSeconds); }} className="text-white hover:bg-white/20 hover:text-white rounded-full"><SkipBack/></Button>}
                       <Button
                         variant="ghost"
@@ -521,9 +563,9 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
                              />
                         </PopoverContent>
                       </Popover>
-                      <span className="text-xs font-mono">{formatTime(progress)} / {formatTime(clip ? clip.endTime : duration)}</span>
+                      <span className="text-xs font-mono">{formatTime(progress)} / {formatTime(duration)}</span>
                     </div>
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
                       {!clip && settings.showClipButton && <MarkClipPopover 
                         media={media} 
                         currentTime={progress}
@@ -532,7 +574,7 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
                       />}
                       
                       {settings.showSettingsButton && (
-                        <SettingsPopover settings={settings} setSettings={setSettings} onTogglePip={togglePip} isPip={isPip}>
+                        <SettingsPopover settings={settings} setSettings={setSettings} onTogglePip={togglePip} isPip={isPip} onHelpClick={() => setIsHelpOpen(true)}>
                             <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white rounded-full" onClick={e => e.stopPropagation()}><Settings /></Button>
                         </SettingsPopover>
                       )}
@@ -555,6 +597,9 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
   );
 }
 
+export const VideoPlayer = React.memo(VideoPlayerComponent);
+
+
 function MarkClipPopover({ media, currentTime, onMarkClip, toast }: {media: MediaFile, currentTime: number, onMarkClip: (clip: Omit<FavPart, 'id'>) => void, toast: any }) {
     const [title, setTitle] = React.useState(media.title);
     const [startTime, setStartTime] = React.useState(currentTime);
@@ -563,20 +608,16 @@ function MarkClipPopover({ media, currentTime, onMarkClip, toast }: {media: Medi
     const [isOpen, setIsOpen] = React.useState(false);
 
     React.useEffect(() => {
-        if (!isOpen) {
-            setTitle(media.title);
-            setTags("");
-        }
-    }, [isOpen, media.title]);
-
-    React.useEffect(() => {
-        if(isOpen) {
+        if (isOpen) {
             setStartTime(currentTime);
+            setTitle(media.title);
             if (endTime < currentTime) {
                 setEndTime(currentTime + 10);
             }
+        } else {
+             setTags("");
         }
-    }, [currentTime, endTime, isOpen]);
+    }, [currentTime, isOpen, media.title, endTime]);
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -627,7 +668,7 @@ function MarkClipPopover({ media, currentTime, onMarkClip, toast }: {media: Medi
     )
 }
 
-function SettingsPopover({ children, settings, setSettings, onTogglePip, isPip }: { children: React.ReactNode, settings: VideoPlayerSettings, setSettings: (settings: VideoPlayerSettings) => void, onTogglePip: () => void, isPip: boolean }) {
+function SettingsPopover({ children, settings, setSettings, onTogglePip, isPip, onHelpClick }: { children: React.ReactNode, settings: VideoPlayerSettings, setSettings: (settings: VideoPlayerSettings) => void, onTogglePip: () => void, isPip: boolean, onHelpClick: () => void }) {
     
     const handleSettingChange = <K extends keyof VideoPlayerSettings>(key: K, value: VideoPlayerSettings[K]) => {
         setSettings({ ...settings, [key]: value });
@@ -734,6 +775,26 @@ function SettingsPopover({ children, settings, setSettings, onTogglePip, isPip }
                                 <Switch checked={settings.enableDoubleClickFullscreen} onCheckedChange={(val) => handleSettingChange('enableDoubleClickFullscreen', val)} />
                             </div>
                          </AccordionContent>
+                    </AccordionItem>
+                     <AccordionItem value="quality">
+                         <AccordionTrigger className="px-3 text-sm"><div className="flex items-center gap-2"><Video className="h-4 w-4"/>Quality</div></AccordionTrigger>
+                         <AccordionContent className="px-3 pb-3 space-y-4">
+                            <p className="text-xs text-muted-foreground">Resolution switching is not available for local files.</p>
+                            <Select defaultValue="auto" disabled>
+                                <SelectTrigger><SelectValue/></SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="auto">Auto</SelectItem>
+                                    <SelectItem value="1080">1080p</SelectItem>
+                                    <SelectItem value="720">720p</SelectItem>
+                                    <SelectItem value="480">480p</SelectItem>
+                                </SelectContent>
+                            </Select>
+                         </AccordionContent>
+                    </AccordionItem>
+                    <AccordionItem value="keyboard">
+                         <AccordionTrigger className="px-3 text-sm" onClick={(e) => {e.preventDefault(); onHelpClick();}}>
+                             <div className="flex items-center gap-2"><Keyboard className="h-4 w-4"/>Keyboard Shortcuts</div>
+                         </AccordionTrigger>
                     </AccordionItem>
                 </Accordion>
             </PopoverContent>

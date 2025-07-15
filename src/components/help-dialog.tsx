@@ -9,38 +9,45 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import { Input } from "./ui/input";
+import { Keyboard } from "lucide-react";
 
-const shortcuts = [
-    { keys: ["Space"], description: "Toggle Play/Pause" },
-    { keys: ["F"], description: "Toggle Fullscreen" },
-    { keys: ["M"], description: "Toggle Mute" },
-    { keys: ["P"], description: "Toggle Picture-in-Picture" },
-    { keys: ["←", "→"], description: "Seek timeline by 5 seconds" },
-    { keys: ["?", "Esc"], description: "Show/Hide this help dialog" },
-]
+const initialShortcuts = [
+    { action: "Toggle Play/Pause", defaultKey: "Space", key: " " },
+    { action: "Toggle Fullscreen", defaultKey: "F", key: "f" },
+    { action: "Toggle Mute", defaultKey: "M", key: "m" },
+    { action: "Toggle Picture-in-Picture", defaultKey: "P", key: "p" },
+    { action: "Seek Backward", defaultKey: "←", key: "arrowleft" },
+    { action: "Seek Forward", defaultKey: "→", key: "arrowright" },
+    { action: "Show/Hide Help", defaultKey: "?", key: "?" },
+];
 
 export function HelpDialog({isOpen, onClose}: {isOpen: boolean, onClose: () => void}) {
+  const [shortcuts, setShortcuts] = React.useState(initialShortcuts);
+
+  const handleKeyChange = (action: string, newKey: string) => {
+    setShortcuts(prev => prev.map(sc => sc.action === action ? {...sc, defaultKey: newKey.length === 1 ? newKey.toUpperCase() : newKey} : sc))
+  }
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Keyboard Shortcuts</DialogTitle>
+          <DialogTitle className="flex items-center gap-2"><Keyboard className="h-6 w-6"/> Keyboard Shortcuts</DialogTitle>
           <DialogDescription>
-            Use these shortcuts to control the video player.
+            Use these shortcuts to control the video player. Click to customize.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 py-2">
+        <div className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 py-2 items-center">
             {shortcuts.map(shortcut => (
-                <React.Fragment key={shortcut.description}>
-                    <div className="flex items-center gap-1 justify-end">
-                        {shortcut.keys.map(key => (
-                           <kbd key={key} className="pointer-events-none inline-flex h-6 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-xs font-medium text-muted-foreground opacity-100">
-                             {key}
-                           </kbd>
-                        ))}
-                    </div>
-                    <p className="text-sm text-muted-foreground">{shortcut.description}</p>
+                <React.Fragment key={shortcut.action}>
+                    <p className="text-sm text-muted-foreground">{shortcut.action}</p>
+                    <Input
+                      value={shortcut.defaultKey}
+                      onChange={(e) => handleKeyChange(shortcut.action, e.target.value)}
+                      className="h-7 w-20 text-center font-mono text-xs"
+                      maxLength={15}
+                    />
                 </React.Fragment>
             ))}
         </div>
