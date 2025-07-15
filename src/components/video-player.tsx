@@ -53,7 +53,7 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
     if (video) {
       const updateProgress = () => {
         if (!video.seeking) {
-          setProgress(video.currentTime / video.duration);
+          setProgress(video.currentTime);
         }
       };
       const setVideoDuration = () => {
@@ -128,8 +128,8 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
 
   const handleProgressChange = (value: number[]) => {
     const newProgress = value[0];
-    if (videoRef.current && duration > 0) {
-      videoRef.current.currentTime = newProgress * duration;
+    if (videoRef.current) {
+        videoRef.current.currentTime = newProgress;
     }
     setProgress(newProgress);
   };
@@ -155,21 +155,17 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
   
   const formatTime = (timeInSeconds: number) => {
     if (isNaN(timeInSeconds) || timeInSeconds <= 0) return "00:00";
-    const date = new Date(timeInSeconds * 1000);
-    const hh = date.getUTCHours();
-    const mm = date.getUTCMinutes();
-    const ss = date.getUTCSeconds().toString().padStart(2, "0");
-    if (hh) {
-      return `${hh}:${mm.toString().padStart(2, "0")}:${ss}`;
-    }
-    return `${mm}:${ss}`;
+    const date = new Date(0);
+    date.setSeconds(timeInSeconds);
+    const timeString = date.toISOString().substr(11, 8);
+    return timeString.startsWith('00:') ? timeString.substr(3) : timeString;
   };
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="p-0 border-0 bg-transparent shadow-none max-w-none w-full h-full flex items-center justify-center">
+      <DialogContent className="p-0 border-0 bg-transparent shadow-none w-screen h-screen flex items-center justify-center">
         <>
-          <DialogTitle asChild>
+          <DialogTitle>
             <VisuallyHidden>{media.title}</VisuallyHidden>
           </DialogTitle>
           <motion.div
@@ -178,7 +174,7 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
             initial="hidden"
             animate="visible"
             exit="exit"
-            className="relative w-full max-w-4xl aspect-video group bg-black rounded-lg overflow-hidden shadow-2xl"
+            className="relative w-auto h-auto max-w-[90vw] max-h-[90vh] aspect-video group bg-black rounded-lg overflow-hidden shadow-2xl"
             onMouseMove={() => {
               setShowControls(true);
               hideControls();
@@ -208,8 +204,8 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
                 <div className="flex flex-col gap-2">
                   <Slider
                     value={[progress]}
-                    max={1}
-                    step={0.001}
+                    max={duration || 0}
+                    step={1}
                     onValueChange={handleProgressChange}
                     className="h-1.5 cursor-pointer"
                   />
@@ -235,12 +231,12 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
                           className="cursor-pointer"
                         />
                       </div>
-                      <span className="text-xs font-mono">{formatTime(progress * duration)} / {formatTime(duration)}</span>
+                      <span className="text-xs font-mono">{formatTime(progress)} / {formatTime(duration)}</span>
                     </div>
                     <div className="flex items-center gap-2">
                       <MarkClipPopover 
                         mediaId={media.id} 
-                        currentTime={progress * duration}
+                        currentTime={progress}
                         onMarkClip={onMarkClip} 
                         toast={toast} 
                       />
