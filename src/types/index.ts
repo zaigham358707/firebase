@@ -54,4 +54,20 @@ export interface AppSettings {
     thumbnailFit: 'cover' | 'contain';
 }
 
+export interface VideoCellState {
+  media: MediaFile | null;
+  isPlaying: boolean;
+  progress: number;
+  duration: number;
+  isMuted: boolean;
+  isLooping: boolean;
+  volume: number;
+  playbackRate: number;
+  startTime: number;
+  transform: {
+    rotate: number;
+    flipX: boolean;
+  };
+  aspectRatio: 'contain' | 'cover' | 'fill';
+}
     

@@ -10,9 +10,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import type { MediaFile } from "@/types";
+import type { MediaFile, VideoCellState } from "@/types";
 import { SelectMediaDialog } from "./select-media-dialog";
-import { VideoCell, type VideoCellState } from "./video-cell";
+import { VideoCell } from "./video-cell";
 import { GridPlayerControls } from "./grid-player-controls";
 
 export type GridType = "1x1" | "2x1" | "1x2" | "2x2" | "3x2" | "3x3";
@@ -26,8 +26,7 @@ export const gridLayouts: Record<GridType, { rows: number; cols: number; count: 
   "3x3": { rows: 3, cols: 3, count: 9 },
 };
 
-export const initialCellState: VideoCellState = {
-  media: null,
+export const initialCellState: Omit<VideoCellState, 'media'> = {
   isPlaying: false,
   progress: 0,
   duration: 0,
@@ -35,6 +34,7 @@ export const initialCellState: VideoCellState = {
   isLooping: false,
   volume: 1,
   playbackRate: 1,
+  startTime: 0,
   transform: {
     rotate: 0,
     flipX: false,
@@ -79,7 +79,7 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
   React.useEffect(() => {
     const newCount = gridLayouts[gridType].count;
     setGridState(prev => {
-      const newGrid: VideoCellState[] = Array(newCount).fill(null).map(() => ({...initialCellState}));
+      const newGrid: VideoCellState[] = Array(newCount).fill(null).map(() => ({ media: null, ...initialCellState }));
       for (let i = 0; i < Math.min(prev.length, newCount); i++) {
         newGrid[i] = prev[i];
       }
@@ -91,8 +91,8 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
   const handleSelectMedia = (media: MediaFile) => {
     if (activeSlot !== null) {
       updateGridState(activeSlot, { 
-        ...initialCellState, 
         media, 
+        ...initialCellState, 
         isMuted: soloAudioSlot !== null,
         volume: masterVolume,
       });
@@ -152,7 +152,7 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
   };
 
   const handleClearAll = () => {
-     setGridState(Array(gridLayouts[gridType].count).fill(null).map(() => ({...initialCellState})));
+     setGridState(Array(gridLayouts[gridType].count).fill(null).map(() => ({ media: null, ...initialCellState })));
      setSoloAudioSlot(null);
      setActiveVideoSlot(null);
   };
@@ -167,39 +167,25 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
   }, [gridState]);
 
   const masterProgress = React.useMemo(() => {
-    const firstActiveVideo = videoRefs.current.find((v, i) => v && gridState[i].media);
-    return firstActiveVideo?.currentTime || 0;
-  }, [gridState]);
+    // Use the progress of the active video if one exists, otherwise the first playing one.
+    const activeCell = activeVideoSlot !== null ? gridState[activeVideoSlot] : null;
+    if (activeCell) return activeCell.progress;
+    
+    const firstPlayingCell = gridState.find(c => c.isPlaying);
+    return firstPlayingCell?.progress || 0;
+  }, [gridState, activeVideoSlot]);
 
   const { rows, cols } = gridLayouts[gridType];
   const gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
   const gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
 
   React.useEffect(() => {
-    const anyVideoPlaying = gridState.some(cell => cell.isPlaying);
-    setIsMasterPlaying(anyVideoPlaying);
+      // If any video is playing, master should be considered playing.
+      const anyVideoPlaying = gridState.some(cell => cell.isPlaying);
+      if (isMasterPlaying !== anyVideoPlaying) {
+        setIsMasterPlaying(anyVideoPlaying);
+      }
   }, [gridState]);
-
-  // Main animation frame loop for time updates
-  React.useEffect(() => {
-      const timeUpdater = () => {
-          gridState.forEach((cell, index) => {
-              const video = videoRefs.current[index];
-              if (video && !video.paused) {
-                  if (cell.progress !== video.currentTime) {
-                      updateGridState(index, { progress: video.currentTime });
-                  }
-              }
-          });
-          animationFrameRef.current = requestAnimationFrame(timeUpdater);
-      }
-      animationFrameRef.current = requestAnimationFrame(timeUpdater);
-      return () => {
-          if (animationFrameRef.current) {
-              cancelAnimationFrame(animationFrameRef.current);
-          }
-      }
-  }, [gridState]); // This dependency array is correct because updateGridState is stable
 
    const toggleFullscreen = () => {
     const elem = playerRef.current;
@@ -225,33 +211,30 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
   // Keyboard shortcuts
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Ignore shortcuts if an input field is focused
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      // Ignore shortcuts if an input field or the player itself is focused (to allow cell-specific shortcuts)
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || (e.target as HTMLElement).closest('[tabindex="0"]')) return;
       
-      switch(e.key) {
+      switch(e.key.toLowerCase()) {
         case ' ': // Spacebar
           e.preventDefault();
           handleMasterPlayPause(!isMasterPlaying);
           break;
-        case 'ArrowLeft':
+        case 'arrowleft':
           e.preventDefault();
           handleMasterSeek([Math.max(0, masterProgress - 5)]);
           break;
-        case 'ArrowRight':
+        case 'arrowright':
           e.preventDefault();
           handleMasterSeek([Math.min(maxDuration, masterProgress + 5)]);
           break;
         case 'm':
-        case 'M':
           setIsGlobalMuted(prev => !prev);
           break;
         case 'f':
-        case 'F':
             e.preventDefault();
             toggleFullscreen();
             break;
         case 'r':
-        case 'R':
             e.preventDefault();
             handleSyncAll();
             break;

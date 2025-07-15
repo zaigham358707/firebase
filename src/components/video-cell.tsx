@@ -3,26 +3,11 @@
 
 import * as React from "react";
 import { Button } from "@/components/ui/button";
-import { Layers, Pause, Play, Focus, X, Link } from "lucide-react";
+import { Slider } from "@/components/ui/slider";
+import { Layers, Pause, Play, Focus, X, Link, Home } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { MediaFile } from "@/types";
+import type { MediaFile, VideoCellState } from "@/types";
 import { VideoCellPopover } from "./video-cell-popover";
-
-export interface VideoCellState {
-  media: MediaFile | null;
-  isPlaying: boolean;
-  progress: number;
-  duration: number;
-  isMuted: boolean;
-  isLooping: boolean;
-  volume: number;
-  playbackRate: number;
-  transform: {
-    rotate: number;
-    flipX: boolean;
-  };
-  aspectRatio: 'contain' | 'cover' | 'fill';
-}
 
 interface VideoCellProps {
   index: number;
@@ -61,7 +46,10 @@ export function VideoCell({
   setActiveVideoSlot,
   handleSyncAllToTime,
 }: VideoCellProps) {
-  const { media, isPlaying, transform, aspectRatio, progress } = cellState;
+  const { media, isPlaying, transform, aspectRatio, progress, duration, startTime } = cellState;
+  const [isHovered, setIsHovered] = React.useState(false);
+  const cellRef = React.useRef<HTMLDivElement>(null);
+
 
   const isActive = activeVideoSlot === index;
 
@@ -80,9 +68,12 @@ export function VideoCell({
       video.volume = masterVolume;
       video.loop = cellState.isLooping;
       video.playbackRate = cellState.playbackRate;
-    }
-  }, [isPlaying, soloAudioSlot, isGlobalMuted, masterVolume, cellState.isLooping, cellState.playbackRate, index]);
 
+      if (video.loop && video.currentTime >= (duration || video.duration)) {
+        video.currentTime = startTime;
+      }
+    }
+  }, [isPlaying, soloAudioSlot, isGlobalMuted, masterVolume, cellState.isLooping, cellState.playbackRate, index, duration, startTime]);
 
   const toggleIndividualPlay = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -90,6 +81,48 @@ export function VideoCell({
         updateGridState(index, { isPlaying: !isPlaying });
     }
   };
+  
+  const handleIndividualSeek = (value: number[]) => {
+     const video = document.getElementById(`video-${index}`) as HTMLVideoElement | null;
+     if(video) {
+        video.currentTime = value[0];
+        updateGridState(index, { progress: value[0] });
+     }
+  };
+
+  const handleSetStartTime = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    updateGridState(index, { startTime: progress });
+  };
+  
+  React.useEffect(() => {
+    const currentCell = cellRef.current;
+    if (!currentCell) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+        if(e.key.toLowerCase() === 's') {
+            e.preventDefault();
+            handleSetStartTime();
+        }
+    }
+
+    const onEnter = () => currentCell.addEventListener('keydown', handleKeyDown);
+    const onLeave = () => currentCell.removeEventListener('keydown', handleKeyDown);
+
+    currentCell.addEventListener('mouseenter', onEnter);
+    currentCell.addEventListener('mouseleave', onLeave);
+    currentCell.addEventListener('focus', onEnter);
+    currentCell.addEventListener('blur', onLeave);
+
+
+    return () => {
+        currentCell.removeEventListener('mouseenter', onEnter);
+        currentCell.removeEventListener('mouseleave', onLeave);
+        currentCell.removeEventListener('focus', onEnter);
+        currentCell.removeEventListener('blur', onLeave);
+    }
+
+  }, [progress]);
 
   const handleClearSlot = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -98,6 +131,7 @@ export function VideoCell({
       isPlaying: false,
       progress: 0,
       duration: 0,
+      startTime: 0,
     });
     const video = document.getElementById(`video-${index}`) as HTMLVideoElement | null;
     if (video) {
@@ -123,10 +157,17 @@ export function VideoCell({
   };
 
   return (
-    <div className={cn(
-        "flex items-center justify-center relative bg-background group/cell overflow-hidden transition-all",
-        isActive && "ring-2 ring-primary ring-inset"
-      )}
+    <div 
+        ref={cellRef}
+        tabIndex={0}
+        className={cn(
+            "flex items-center justify-center relative bg-background group/cell overflow-hidden transition-all outline-none",
+            isActive && "ring-2 ring-primary ring-inset"
+        )}
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
+        onFocus={() => setIsHovered(true)}
+        onBlur={() => setIsHovered(false)}
     >
       {media ? (
         <div className="w-full h-full relative">
@@ -135,6 +176,7 @@ export function VideoCell({
             ref={videoRef}
             src={media.url}
             onLoadedMetadata={(e) => updateGridState(index, { duration: e.currentTarget.duration })}
+            onTimeUpdate={(e) => updateGridState(index, { progress: e.currentTarget.currentTime })}
             className={cn("w-full h-full transition-transform duration-200", {
               'object-contain': aspectRatio === 'contain',
               'object-cover': aspectRatio === 'cover',
@@ -145,37 +187,60 @@ export function VideoCell({
             }}
             onClick={toggleIndividualPlay}
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-0 group-hover/cell:opacity-100 transition-opacity pointer-events-none" />
-
-          <div className="absolute top-1 right-1 opacity-0 group-hover/cell:opacity-100 transition-opacity">
+          <div className={cn("absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent transition-opacity pointer-events-none", isHovered ? "opacity-100" : "opacity-0")} />
+          
+          <div className={cn("absolute top-1 right-1 transition-opacity", isHovered ? "opacity-100" : "opacity-0")}>
             <Button variant="ghost" size="icon" className="h-7 w-7 text-white hover:bg-white/20 hover:text-white" onClick={handleClearSlot}>
               <X className="h-4 w-4" />
             </Button>
           </div>
 
-          <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover/cell:opacity-100 transition-opacity" onClick={toggleIndividualPlay}>
+          <div className={cn("absolute inset-0 flex items-center justify-center transition-opacity", isHovered ? "opacity-100" : "opacity-0")} onClick={toggleIndividualPlay}>
              {!isPlaying && <div className="p-2.5 rounded-full bg-black/40 backdrop-blur-sm"><Play className="h-8 w-8 text-white fill-white" /></div>}
           </div>
 
           <div className="absolute bottom-1 left-2 pointer-events-none">
             <p className="text-xs text-white font-medium drop-shadow-md">{media.title}</p>
           </div>
-
-          <div className="absolute bottom-1 right-1 flex items-center gap-1 opacity-0 group-hover/cell:opacity-100 transition-opacity">
-            <span className="text-xs font-mono text-white bg-black/40 px-1.5 py-0.5 rounded-sm">{formatTime(progress)}</span>
-            <Button variant="ghost" size="icon" className="h-7 w-7 text-white hover:bg-white/20 hover:text-white" onClick={handleSyncClick}>
-              <Link className="h-4 w-4" />
-            </Button>
-            <Button variant="ghost" size="icon" className={cn("h-7 w-7 text-white hover:bg-white/20 hover:text-white", isActive && "bg-primary/50 text-white")} onClick={handleFocusClick}>
-              <Focus className="h-4 w-4" />
-            </Button>
-            <VideoCellPopover
-                index={index}
-                cellState={cellState}
-                updateGridState={updateGridState}
-                soloAudioSlot={soloAudioSlot}
-                setSoloAudioSlot={setSoloAudioSlot}
+          
+          <div 
+            className={cn("absolute bottom-0 left-0 right-0 px-2 pb-1 flex flex-col gap-1 transition-opacity", isHovered ? "opacity-100" : "opacity-0")}
+            onClick={e => e.stopPropagation()}
+           >
+            <Slider
+                value={[progress]}
+                min={startTime}
+                max={duration || 1}
+                step={0.1}
+                onValueChange={handleIndividualSeek}
+                className="h-1.5 cursor-pointer [&>span:first-child>span]:bg-primary/70 [&>span:last-child]:h-4 [&>span:last-child]:w-4"
             />
+            <div className="flex justify-between items-center">
+                <div className="flex items-center gap-1">
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-white hover:bg-white/20 hover:text-white" onClick={toggleIndividualPlay}>
+                        {isPlaying ? <Pause className="h-4 w-4 fill-white"/> : <Play className="h-4 w-4 fill-white"/>}
+                    </Button>
+                    <span className="text-xs font-mono text-white bg-black/40 px-1.5 py-0.5 rounded-sm">{formatTime(progress)}</span>
+                </div>
+                <div className="flex items-center gap-1">
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-white hover:bg-white/20 hover:text-white" title="Set this time as start point (S)" onClick={handleSetStartTime}>
+                      <Home className="h-4 w-4" />
+                    </Button>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-white hover:bg-white/20 hover:text-white" title="Sync all videos to this time" onClick={handleSyncClick}>
+                      <Link className="h-4 w-4" />
+                    </Button>
+                    <Button variant="ghost" size="icon" className={cn("h-7 w-7 text-white hover:bg-white/20 hover:text-white", isActive && "bg-primary/50 text-white")} title="Toggle focus on this video" onClick={handleFocusClick}>
+                      <Focus className="h-4 w-4" />
+                    </Button>
+                    <VideoCellPopover
+                        index={index}
+                        cellState={cellState}
+                        updateGridState={updateGridState}
+                        soloAudioSlot={soloAudioSlot}
+                        setSoloAudioSlot={setSoloAudioSlot}
+                    />
+                </div>
+            </div>
           </div>
         </div>
       ) : (
