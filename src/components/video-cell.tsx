@@ -3,7 +3,7 @@
 
 import * as React from "react";
 import { Button } from "@/components/ui/button";
-import { Layers, Pause, Play, Focus, X } from "lucide-react";
+import { Layers, Pause, Play, Focus, X, Link } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { MediaFile } from "@/types";
 import { VideoCellPopover } from "./video-cell-popover";
@@ -36,7 +36,16 @@ interface VideoCellProps {
   masterVolume: number;
   activeVideoSlot: number | null;
   setActiveVideoSlot: (index: number | null) => void;
+  handleSyncAllToTime: (time: number) => void;
 }
+
+const formatTime = (timeInSeconds: number) => {
+    if (isNaN(timeInSeconds) || timeInSeconds < 0) return "00:00";
+    const date = new Date(0);
+    date.setSeconds(timeInSeconds);
+    const timeString = date.toISOString().substr(11, 8);
+    return timeString.startsWith('00:') ? timeString.substr(3) : timeString;
+};
 
 export function VideoCell({
   index,
@@ -50,8 +59,9 @@ export function VideoCell({
   masterVolume,
   activeVideoSlot,
   setActiveVideoSlot,
+  handleSyncAllToTime,
 }: VideoCellProps) {
-  const { media, isPlaying, transform, aspectRatio } = cellState;
+  const { media, isPlaying, transform, aspectRatio, progress } = cellState;
 
   const isActive = activeVideoSlot === index;
 
@@ -92,6 +102,7 @@ export function VideoCell({
     const video = document.getElementById(`video-${index}`) as HTMLVideoElement | null;
     if (video) {
       video.src = "";
+      video.load();
     }
     if (soloAudioSlot === index) {
       setSoloAudioSlot(null);
@@ -104,6 +115,11 @@ export function VideoCell({
   const handleFocusClick = (e: React.MouseEvent) => {
     e.stopPropagation();
     setActiveVideoSlot(isActive ? null : index);
+  };
+
+  const handleSyncClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    handleSyncAllToTime(progress);
   };
 
   return (
@@ -146,6 +162,10 @@ export function VideoCell({
           </div>
 
           <div className="absolute bottom-1 right-1 flex items-center gap-1 opacity-0 group-hover/cell:opacity-100 transition-opacity">
+            <span className="text-xs font-mono text-white bg-black/40 px-1.5 py-0.5 rounded-sm">{formatTime(progress)}</span>
+            <Button variant="ghost" size="icon" className="h-7 w-7 text-white hover:bg-white/20 hover:text-white" onClick={handleSyncClick}>
+              <Link className="h-4 w-4" />
+            </Button>
             <Button variant="ghost" size="icon" className={cn("h-7 w-7 text-white hover:bg-white/20 hover:text-white", isActive && "bg-primary/50 text-white")} onClick={handleFocusClick}>
               <Focus className="h-4 w-4" />
             </Button>

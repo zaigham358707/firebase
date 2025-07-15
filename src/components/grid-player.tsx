@@ -142,6 +142,15 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
     });
   };
 
+  const handleSyncAllToTime = (time: number) => {
+    videoRefs.current.forEach((video, index) => {
+      if (video && gridState[index].media) {
+          video.currentTime = time;
+          updateGridState(index, { progress: time });
+      }
+    });
+  };
+
   const handleClearAll = () => {
      setGridState(Array(gridLayouts[gridType].count).fill(null).map(() => ({...initialCellState})));
      setSoloAudioSlot(null);
@@ -150,12 +159,7 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
 
   const handleMasterSeek = (value: number[]) => {
       const time = value[0];
-      videoRefs.current.forEach((video, index) => {
-        if (video && gridState[index].media) {
-            video.currentTime = time;
-            updateGridState(index, { progress: time });
-        }
-      });
+      handleSyncAllToTime(time);
   };
   
   const maxDuration = React.useMemo(() => {
@@ -289,6 +293,7 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
                     masterVolume={masterVolume}
                     activeVideoSlot={activeVideoSlot}
                     setActiveVideoSlot={setActiveVideoSlot}
+                    handleSyncAllToTime={handleSyncAllToTime}
                 />
             ))}
         </div>
