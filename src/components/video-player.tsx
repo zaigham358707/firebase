@@ -58,6 +58,7 @@ interface VideoPlayerSettings {
     enableSwipeSeek: boolean;
     enableDoubleClickFullscreen: boolean;
     enableSingleClickPlayPause: boolean;
+    enableScrollToAdjustVolume: boolean;
     
     // Misc
     rememberVolume: boolean;
@@ -82,6 +83,7 @@ const defaultPlayerSettings: VideoPlayerSettings = {
     enableSwipeSeek: true,
     enableDoubleClickFullscreen: true,
     enableSingleClickPlayPause: true,
+    enableScrollToAdjustVolume: true,
     rememberVolume: true,
 }
 
@@ -346,6 +348,13 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
     }
   };
 
+  const handleWheel = (e: React.WheelEvent) => {
+    if (!settings.enableScrollToAdjustVolume) return;
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? -0.1 : 0.1;
+    setVolume(v => Math.max(0, Math.min(1, v + delta)));
+  }
+
 
   const backdropVariants = {
     hidden: { opacity: 0 },
@@ -384,6 +393,7 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
       }}
       onClick={onClose}
       onMouseUp={handleMouseUp}
+      onWheel={handleWheel}
     >
         <motion.div
             ref={playerRef}
@@ -657,6 +667,10 @@ function SettingsPopover({ children, settings, setSettings, onTogglePip, isPip }
                             <div className="flex items-center justify-between">
                                 <Label className="font-normal">Single Click Play/Pause</Label>
                                 <Switch checked={settings.enableSingleClickPlayPause} onCheckedChange={(val) => handleSettingChange('enableSingleClickPlayPause', val)} />
+                            </div>
+                             <div className="flex items-center justify-between">
+                                <Label className="font-normal">Scroll to Adjust Volume</Label>
+                                <Switch checked={settings.enableScrollToAdjustVolume} onCheckedChange={(val) => handleSettingChange('enableScrollToAdjustVolume', val)} />
                             </div>
                             <div className="flex items-center justify-between">
                                 <Label className="font-normal">Swipe to Seek</Label>
