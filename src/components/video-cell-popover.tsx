@@ -13,6 +13,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "./
 import { useDraggable } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "./ui/tooltip";
+import { cn } from "@/lib/utils";
 
 
 interface VideoCellPopoverProps {
@@ -176,5 +177,3 @@ const TransformSlider = ({ label, value, min, max, step, onValueChange }: { labe
     </div>
   )
 }
-
-    
