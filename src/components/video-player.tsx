@@ -26,10 +26,65 @@ import {
   PictureInPicture,
   HelpCircle,
   SkipBack,
-  SkipForward
+  SkipForward,
+  PlayCircle,
+  Volume,
+  MousePointerClick
 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { HelpDialog } from "./help-dialog";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "./ui/accordion";
+import { cn } from "@/lib/utils";
+
+interface VideoPlayerSettings {
+    // Playback
+    autoplay: boolean;
+    startMuted: boolean;
+    defaultVolume: number;
+    loop: boolean;
+    defaultPlaybackRate: number;
+    seekSeconds: number;
+    onClipEnd: 'replay' | 'pause' | 'loop';
+
+    // Interface
+    showTitle: boolean;
+    showSkipButtons: boolean;
+    showPipButton: boolean;
+    showSettingsButton: boolean;
+    showHelpButton: boolean;
+    showClipButton: boolean;
+    autoHideControls: boolean;
+    autoHideDelay: number; // in ms
+    
+    // Gestures
+    enableSwipeSeek: boolean;
+    enableDoubleClickFullscreen: boolean;
+    
+    // Misc
+    rememberVolume: boolean;
+}
+
+const defaultPlayerSettings: VideoPlayerSettings = {
+    autoplay: true,
+    startMuted: false,
+    defaultVolume: 1,
+    loop: false,
+    defaultPlaybackRate: 1,
+    seekSeconds: 10,
+    onClipEnd: 'replay',
+    showTitle: true,
+    showSkipButtons: true,
+    showPipButton: true,
+    showSettingsButton: true,
+    showHelpButton: true,
+    showClipButton: true,
+    autoHideControls: true,
+    autoHideDelay: 3000,
+    enableSwipeSeek: true,
+    enableDoubleClickFullscreen: true,
+    rememberVolume: true,
+}
+
 
 interface VideoPlayerProps {
   media: MediaFile;
@@ -47,12 +102,16 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
   const [playbackRate, setPlaybackRate] = React.useState(1);
   const [progress, setProgress] = React.useState(0);
   const [duration, setDuration] = React.useState(0);
-  const [isLooping, setIsLooping] = React.useState(false);
   const [isFullscreen, setIsFullscreen] = React.useState(false);
   const [showControls, setShowControls] = React.useState(true);
   const [isHelpOpen, setIsHelpOpen] = React.useState(false);
   const [isPip, setIsPip] = React.useState(false);
   const controlsTimeoutRef = React.useRef<NodeJS.Timeout>();
+  const [settings, setSettings] = React.useState<VideoPlayerSettings>(defaultPlayerSettings);
+  
+  const isSeekingWithSwipe = React.useRef(false);
+  const swipeSeekStartTime = React.useRef(0);
+
 
   const { toast } = useToast();
 
@@ -60,12 +119,24 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
     const video = videoRef.current;
     if (video) {
       const updateProgress = () => {
+        if (isSeekingWithSwipe.current) return;
         const currentTime = video.currentTime;
         setProgress(currentTime);
 
         if (clip && currentTime >= clip.endTime) {
-          video.currentTime = clip.startTime;
-          if (video.paused) video.play();
+          switch(settings.onClipEnd) {
+            case 'replay':
+              video.currentTime = clip.startTime;
+              if (video.paused) video.play();
+              break;
+            case 'loop':
+              video.currentTime = clip.startTime;
+              if (video.paused) video.play();
+              break;
+            case 'pause':
+               video.pause();
+               break;
+          }
         }
       };
       
@@ -91,8 +162,16 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
       video.addEventListener("enterpictureinpicture", handleEnterPip);
       video.addEventListener("leavepictureinpicture", handleLeavePip);
       
-      video.play().catch(() => setIsPlaying(false));
-      video.loop = isLooping;
+      if (settings.autoplay) {
+        video.play().catch(() => setIsPlaying(false));
+      } else {
+        setIsPlaying(false);
+      }
+      
+      video.loop = settings.loop;
+      video.playbackRate = settings.defaultPlaybackRate;
+      video.muted = settings.startMuted;
+      setIsMuted(settings.startMuted);
 
       return () => {
         video.removeEventListener("timeupdate", updateProgress);
@@ -104,14 +183,18 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
         video.removeEventListener("leavepictureinpicture", handleLeavePip);
       };
     }
-  }, [media.url, clip, isLooping]);
+  }, [media.url, clip, settings]);
 
   const hideControls = React.useCallback(() => {
+    if (!settings.autoHideControls) {
+      setShowControls(true);
+      return;
+    }
     if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
     controlsTimeoutRef.current = setTimeout(() => {
         if(isPlaying) setShowControls(false);
-    }, 3000);
-  }, [isPlaying]);
+    }, settings.autoHideDelay);
+  }, [isPlaying, settings.autoHideControls, settings.autoHideDelay]);
   
   React.useEffect(() => {
     hideControls();
@@ -146,17 +229,18 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
 
   const seek = React.useCallback((time: number) => {
     if(videoRef.current) {
-      videoRef.current.currentTime = time;
-      setProgress(time);
+      const clampedTime = Math.max(0, Math.min(duration, time));
+      videoRef.current.currentTime = clampedTime;
+      setProgress(clampedTime);
     }
-  }, []);
+  }, [duration]);
 
   const seekRelative = React.useCallback((offset: number) => {
     if(videoRef.current) {
-      const newTime = Math.max(0, Math.min(duration, videoRef.current.currentTime + offset));
+      const newTime = videoRef.current.currentTime + offset;
       seek(newTime);
     }
-  }, [duration, seek]);
+  }, [seek]);
 
    const togglePip = async () => {
     const video = videoRef.current;
@@ -185,15 +269,15 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
         case ' ': e.preventDefault(); togglePlay(); break;
         case 'm': e.preventDefault(); setIsMuted(m => !m); break;
         case 'f': e.preventDefault(); toggleFullscreen(); break;
-        case 'arrowleft': e.preventDefault(); seekRelative(-5); break;
-        case 'arrowright': e.preventDefault(); seekRelative(5); break;
+        case 'arrowleft': e.preventDefault(); seekRelative(-settings.seekSeconds); break;
+        case 'arrowright': e.preventDefault(); seekRelative(settings.seekSeconds); break;
         case 'p': e.preventDefault(); togglePip(); break;
         case '?': e.preventDefault(); setIsHelpOpen(o => !o); break;
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [togglePlay, seekRelative]);
+  }, [togglePlay, seekRelative, settings.seekSeconds]);
 
   
   const handleVolumeChange = (value: number[]) => {
@@ -223,6 +307,29 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
       document.exitFullscreen();
     }
   };
+  
+  const handleMouseDown = (e: React.MouseEvent<HTMLVideoElement>) => {
+    if (!settings.enableSwipeSeek) return;
+    isSeekingWithSwipe.current = true;
+    swipeSeekStartTime.current = e.clientX;
+    document.body.style.cursor = 'ew-resize';
+  };
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!isSeekingWithSwipe.current || !videoRef.current) return;
+    const deltaX = e.clientX - swipeSeekStartTime.current;
+    const seekAmount = (deltaX / videoRef.current.clientWidth) * 30; // Seek 30s for full width swipe
+    seekRelative(seekAmount);
+    swipeSeekStartTime.current = e.clientX; // Reset start for continuous seeking
+  };
+  
+  const handleMouseUp = () => {
+    if (isSeekingWithSwipe.current) {
+        isSeekingWithSwipe.current = false;
+        document.body.style.cursor = 'default';
+    }
+  };
+
 
   const backdropVariants = {
     hidden: { opacity: 0 },
@@ -252,11 +359,15 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
       animate="visible"
       exit="exit"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-sm"
-      onMouseMove={() => {
-        setShowControls(true);
-        hideControls();
+      onMouseMove={(e) => {
+        if (!isSeekingWithSwipe.current) {
+            setShowControls(true);
+            hideControls();
+        }
+        handleMouseMove(e);
       }}
       onClick={onClose}
+      onMouseUp={handleMouseUp}
     >
         <motion.div
             ref={playerRef}
@@ -267,9 +378,10 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
             <video
               ref={videoRef}
               src={media.url}
-              className="max-w-[100vw] max-h-[100vh] object-contain"
+              className={cn("max-w-[100vw] max-h-[100vh] object-contain", settings.enableSwipeSeek && "cursor-ew-resize")}
               onClick={togglePlay}
-              onDoubleClick={toggleFullscreen}
+              onDoubleClick={() => settings.enableDoubleClickFullscreen && toggleFullscreen()}
+              onMouseDown={handleMouseDown}
             />
             <AnimatePresence>
             {showControls && (
@@ -302,7 +414,7 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
                   />
                   <div className="flex justify-between items-center text-white">
                     <div className="flex items-center gap-4">
-                      <Button variant="ghost" size="icon" onClick={() => seekRelative(-10)} className="text-white hover:bg-white/20 hover:text-white rounded-full"><SkipBack/></Button>
+                      {settings.showSkipButtons && <Button variant="ghost" size="icon" onClick={() => seekRelative(-settings.seekSeconds)} className="text-white hover:bg-white/20 hover:text-white rounded-full"><SkipBack/></Button>}
                       <Button
                         variant="ghost"
                         size="icon"
@@ -311,7 +423,7 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
                       >
                         {isPlaying ? <Pause className="fill-white" /> : <Play className="fill-white" />}
                       </Button>
-                      <Button variant="ghost" size="icon" onClick={() => seekRelative(10)} className="text-white hover:bg-white/20 hover:text-white rounded-full"><SkipForward/></Button>
+                       {settings.showSkipButtons && <Button variant="ghost" size="icon" onClick={() => seekRelative(settings.seekSeconds)} className="text-white hover:bg-white/20 hover:text-white rounded-full"><SkipForward/></Button>}
                       <Popover>
                         <PopoverTrigger asChild>
                            <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white rounded-full">
@@ -331,50 +443,20 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
                       <span className="text-xs font-mono">{formatTime(progress)} / {formatTime(clip ? clip.endTime : duration)}</span>
                     </div>
                     <div className="flex items-center gap-1">
-                      {!clip && <MarkClipPopover 
+                      {!clip && settings.showClipButton && <MarkClipPopover 
                         media={media} 
                         currentTime={progress}
                         onMarkClip={onMarkClip} 
                         toast={toast} 
                       />}
                       
-                      <Popover>
-                        <PopoverTrigger asChild>
+                      {settings.showSettingsButton && (
+                        <SettingsPopover settings={settings} setSettings={setSettings}>
                             <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white rounded-full"><Settings /></Button>
-                        </PopoverTrigger>
-                        <PopoverContent align="end" side="top" className="w-60 p-2 bg-black/60 border-neutral-700 text-white backdrop-blur-md">
-                            <div className="grid gap-4">
-                               <div className="space-y-2">
-                                    <h4 className="font-medium leading-none">Settings</h4>
-                                    <p className="text-sm text-muted-foreground">Adjust playback settings.</p>
-                                </div>
-                                <div className="grid gap-2">
-                                  <div className="flex items-center justify-between">
-                                     <Label htmlFor="loop-video" className="text-sm flex items-center gap-2 font-normal"><Repeat className="w-3.5 h-3.5"/> Loop</Label>
-                                     <Switch id="loop-video" checked={isLooping} onCheckedChange={setIsLooping} />
-                                  </div>
-                                  <div className="flex items-center justify-between">
-                                     <Label htmlFor="pip-video" className="text-sm flex items-center gap-2 font-normal"><PictureInPicture className="w-3.5 h-3.5"/> Picture-in-Picture</Label>
-                                     <Switch id="pip-video" checked={isPip} onCheckedChange={togglePip} />
-                                  </div>
-                                  <Popover>
-                                      <PopoverTrigger asChild>
-                                          <Button variant="ghost" className="w-full justify-between">
-                                              <div className="flex items-center gap-2"><Clock className="w-3.5 h-3.5"/> Speed</div>
-                                              <span>{playbackRate}x</span>
-                                          </Button>
-                                      </PopoverTrigger>
-                                      <PopoverContent className="w-40 p-1">
-                                          {[0.25, 0.5, 0.75, 1, 1.25, 1.5, 2].map(rate => (
-                                              <Button key={rate} variant={playbackRate === rate ? 'secondary' : 'ghost'} className="w-full justify-start" onClick={() => handlePlaybackRateChange(rate)}>{rate}x</Button>
-                                          ))}
-                                      </PopoverContent>
-                                  </Popover>
-                                </div>
-                            </div>
-                        </PopoverContent>
-                      </Popover>
-                      <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white rounded-full" onClick={() => setIsHelpOpen(true)}><HelpCircle /></Button>
+                        </SettingsPopover>
+                      )}
+
+                      {settings.showHelpButton && <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white rounded-full" onClick={() => setIsHelpOpen(true)}><HelpCircle /></Button>}
                       <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white rounded-full" onClick={toggleFullscreen}>
                         {isFullscreen ? <Minimize /> : <Maximize />}
                       </Button>
@@ -460,3 +542,89 @@ function MarkClipPopover({ media, currentTime, onMarkClip, toast }: {media: Medi
         </Popover>
     )
 }
+
+function SettingsPopover({ children, settings, setSettings }: { children: React.ReactNode, settings: VideoPlayerSettings, setSettings: (settings: VideoPlayerSettings) => void }) {
+    
+    const handleSettingChange = <K extends keyof VideoPlayerSettings>(key: K, value: VideoPlayerSettings[K]) => {
+        setSettings({ ...settings, [key]: value });
+    };
+
+    return (
+        <Popover>
+            <PopoverTrigger asChild>{children}</PopoverTrigger>
+            <PopoverContent align="end" side="top" className="w-80 p-0 bg-black/60 border-neutral-700 text-white backdrop-blur-md">
+                <div className="p-3">
+                    <h4 className="font-medium leading-none">Player Settings</h4>
+                    <p className="text-sm text-muted-foreground">Customize your viewing experience.</p>
+                </div>
+                <Accordion type="multiple" defaultValue={['playback']} className="w-full">
+                    <AccordionItem value="playback">
+                         <AccordionTrigger className="px-3 text-sm"><div className="flex items-center gap-2"><PlayCircle className="h-4 w-4"/>Playback</div></AccordionTrigger>
+                         <AccordionContent className="px-3 pb-3 space-y-4">
+                            <div className="flex items-center justify-between">
+                                <Label className="font-normal">Autoplay</Label>
+                                <Switch checked={settings.autoplay} onCheckedChange={(val) => handleSettingChange('autoplay', val)} />
+                            </div>
+                            <div className="flex items-center justify-between">
+                                <Label className="font-normal">Loop</Label>
+                                <Switch checked={settings.loop} onCheckedChange={(val) => handleSettingChange('loop', val)} />
+                            </div>
+                            <div className="flex items-center justify-between">
+                                <Label className="font-normal">Start Muted</Label>
+                                <Switch checked={settings.startMuted} onCheckedChange={(val) => handleSettingChange('startMuted', val)} />
+                            </div>
+                            <div className="space-y-2">
+                                <Label>Playback Speed</Label>
+                                <Slider value={[settings.defaultPlaybackRate]} onValueChange={(val) => handleSettingChange('defaultPlaybackRate', val[0])} min={0.25} max={2} step={0.25} />
+                            </div>
+                            <div className="space-y-2">
+                                <Label>Default Volume</Label>
+                                <Slider value={[settings.defaultVolume]} onValueChange={(val) => handleSettingChange('defaultVolume', val[0])} max={1} step={0.1} />
+                            </div>
+                         </AccordionContent>
+                    </AccordionItem>
+                     <AccordionItem value="interface">
+                         <AccordionTrigger className="px-3 text-sm"><div className="flex items-center gap-2"><Settings className="h-4 w-4"/>Interface</div></AccordionTrigger>
+                         <AccordionContent className="px-3 pb-3 grid grid-cols-2 gap-4">
+                            <div className="flex items-center justify-between col-span-2">
+                                <Label className="font-normal">Auto-hide Controls</Label>
+                                <Switch checked={settings.autoHideControls} onCheckedChange={(val) => handleSettingChange('autoHideControls', val)} />
+                            </div>
+                            <div className="flex items-center justify-between">
+                                <Label className="font-normal">Title</Label>
+                                <Switch checked={settings.showTitle} onCheckedChange={(val) => handleSettingChange('showTitle', val)} />
+                            </div>
+                             <div className="flex items-center justify-between">
+                                <Label className="font-normal">Skip Buttons</Label>
+                                <Switch checked={settings.showSkipButtons} onCheckedChange={(val) => handleSettingChange('showSkipButtons', val)} />
+                            </div>
+                            <div className="flex items-center justify-between">
+                                <Label className="font-normal">Clip Button</Label>
+                                <Switch checked={settings.showClipButton} onCheckedChange={(val) => handleSettingChange('showClipButton', val)} />
+                            </div>
+                             <div className="flex items-center justify-between">
+                                <Label className="font-normal">PiP Button</Label>
+                                <Switch checked={settings.showPipButton} onCheckedChange={(val) => handleSettingChange('showPipButton', val)} />
+                            </div>
+                         </AccordionContent>
+                    </AccordionItem>
+                    <AccordionItem value="gestures">
+                         <AccordionTrigger className="px-3 text-sm"><div className="flex items-center gap-2"><MousePointerClick className="h-4 w-4"/>Gestures</div></AccordionTrigger>
+                         <AccordionContent className="px-3 pb-3 space-y-4">
+                            <div className="flex items-center justify-between">
+                                <Label className="font-normal">Swipe to Seek</Label>
+                                <Switch checked={settings.enableSwipeSeek} onCheckedChange={(val) => handleSettingChange('enableSwipeSeek', val)} />
+                            </div>
+                            <div className="flex items-center justify-between">
+                                <Label className="font-normal">Double-click Fullscreen</Label>
+                                <Switch checked={settings.enableDoubleClickFullscreen} onCheckedChange={(val) => handleSettingChange('enableDoubleClickFullscreen', val)} />
+                            </div>
+                         </AccordionContent>
+                    </AccordionItem>
+                </Accordion>
+            </PopoverContent>
+        </Popover>
+    )
+}
+
+    
