@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -20,7 +21,11 @@ import {
   Clock,
   Scissors,
   X,
+  Settings,
+  Repeat,
+  PictureInPicture,
 } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
 
 interface VideoPlayerProps {
   media: MediaFile;
@@ -34,9 +39,11 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
   const playerRef = React.useRef<HTMLDivElement>(null);
   const [isPlaying, setIsPlaying] = React.useState(true);
   const [volume, setVolume] = React.useState(1);
+  const [isMuted, setIsMuted] = React.useState(false);
   const [playbackRate, setPlaybackRate] = React.useState(1);
   const [progress, setProgress] = React.useState(0);
   const [duration, setDuration] = React.useState(0);
+  const [isLooping, setIsLooping] = React.useState(false);
   const [isFullscreen, setIsFullscreen] = React.useState(false);
   const [showControls, setShowControls] = React.useState(true);
   const controlsTimeoutRef = React.useRef<NodeJS.Timeout>();
@@ -52,7 +59,7 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
 
         if (clip && currentTime >= clip.endTime) {
           video.currentTime = clip.startTime;
-          video.play();
+          if (video.paused) video.play();
         }
       };
       
@@ -75,6 +82,7 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
       video.addEventListener("pause", handlePause);
       
       video.play().catch(() => setIsPlaying(false));
+      video.loop = isLooping;
 
       return () => {
         video.removeEventListener("timeupdate", updateProgress);
@@ -84,7 +92,7 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
         video.removeEventListener("pause", handlePause);
       };
     }
-  }, [media.url, clip]);
+  }, [media.url, clip, isLooping]);
 
   const hideControls = React.useCallback(() => {
     if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
@@ -107,6 +115,12 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
     document.addEventListener('fullscreenchange', handleFullscreenChange);
     return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
   }, []);
+  
+  React.useEffect(() => {
+      const video = videoRef.current;
+      if (!video) return;
+      video.volume = isMuted ? 0 : volume;
+  }, [volume, isMuted])
 
   const togglePlay = React.useCallback(() => {
     const video = videoRef.current;
@@ -117,11 +131,11 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
       video.pause();
     }
   }, []);
-
+  
   const handleVolumeChange = (value: number[]) => {
     const newVolume = value[0];
     setVolume(newVolume);
-    if (videoRef.current) videoRef.current.volume = newVolume;
+    setIsMuted(newVolume === 0);
   };
 
   const handlePlaybackRateChange = (rate: number) => {
@@ -195,7 +209,7 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
               className="max-w-[100vw] max-h-[100vh] object-contain"
               onClick={togglePlay}
               onDoubleClick={toggleFullscreen}
-              loop={!!clip}
+              loop={isLooping || !!clip}
             />
             <AnimatePresence>
             {showControls && (
@@ -206,6 +220,11 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
               transition={{ duration: 0.2 }}
               className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent pointer-events-none"
             >
+              <div className="absolute top-4 left-4 text-white bg-black/40 p-2 rounded-lg">
+                <h3 className="font-bold">{clip ? clip.title : media.title}</h3>
+                {clip && <p className="text-sm opacity-80">Playing clip from: {media.title}</p>}
+              </div>
+
               <div className="absolute top-4 right-4 z-10 pointer-events-auto">
                   <Button variant="ghost" size="icon" onClick={onClose} className="text-white hover:bg-white/20 hover:text-white rounded-full">
                     <X />
@@ -231,35 +250,63 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
                       >
                         {isPlaying ? <Pause className="fill-white" /> : <Play className="fill-white" />}
                       </Button>
-                      <div className="flex items-center gap-2 w-32">
-                        <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white rounded-full" onClick={() => handleVolumeChange([volume > 0 ? 0 : 1])}>
-                            {volume === 0 ? <VolumeX/> : volume < 0.5 ? <Volume1/> : <Volume2/>}
-                        </Button>
-                        <Slider
-                          value={[volume]}
-                          max={1}
-                          step={0.01}
-                          onValueChange={handleVolumeChange}
-                          className="cursor-pointer"
-                        />
-                      </div>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                           <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white rounded-full">
+                              {isMuted || volume === 0 ? <VolumeX/> : volume < 0.5 ? <Volume1/> : <Volume2/>}
+                           </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-2 bg-black/50 border-neutral-700 -translate-y-2">
+                             <Slider
+                                defaultValue={[isMuted ? 0 : volume]}
+                                max={1}
+                                step={0.01}
+                                onValueChange={handleVolumeChange}
+                                className="cursor-pointer w-24"
+                                orientation="vertical"
+                             />
+                        </PopoverContent>
+                      </Popover>
                       <span className="text-xs font-mono">{formatTime(progress)} / {formatTime(clip ? clip.endTime : duration)}</span>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1">
                       {!clip && <MarkClipPopover 
                         media={media} 
                         currentTime={progress}
                         onMarkClip={onMarkClip} 
                         toast={toast} 
                       />}
+                      
                       <Popover>
                         <PopoverTrigger asChild>
-                            <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white rounded-full"><Clock /></Button>
+                            <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white rounded-full"><Settings /></Button>
                         </PopoverTrigger>
-                        <PopoverContent className="w-40 p-1">
-                            {[0.5, 1, 1.5, 2].map(rate => (
-                                <Button key={rate} variant="ghost" className={`w-full justify-start ${playbackRate === rate ? 'bg-accent' : ''}`} onClick={() => handlePlaybackRateChange(rate)}>{rate}x</Button>
-                            ))}
+                        <PopoverContent align="end" side="top" className="w-60 p-2 bg-black/60 border-neutral-700 text-white backdrop-blur-md">
+                            <div className="grid gap-4">
+                               <div className="space-y-2">
+                                    <h4 className="font-medium leading-none">Settings</h4>
+                                    <p className="text-sm text-muted-foreground">Adjust playback settings.</p>
+                                </div>
+                                <div className="grid gap-2">
+                                  <div className="flex items-center justify-between">
+                                     <Label htmlFor="loop-video" className="text-sm flex items-center gap-2 font-normal"><Repeat className="w-3.5 h-3.5"/> Loop</Label>
+                                     <Switch id="loop-video" checked={isLooping} onCheckedChange={setIsLooping} />
+                                  </div>
+                                  <Popover>
+                                      <PopoverTrigger asChild>
+                                          <Button variant="ghost" className="w-full justify-between">
+                                              <div className="flex items-center gap-2"><Clock className="w-3.5 h-3.5"/> Speed</div>
+                                              <span>{playbackRate}x</span>
+                                          </Button>
+                                      </PopoverTrigger>
+                                      <PopoverContent className="w-40 p-1">
+                                          {[0.5, 0.75, 1, 1.25, 1.5, 2].map(rate => (
+                                              <Button key={rate} variant="ghost" className={`w-full justify-start ${playbackRate === rate ? 'bg-accent' : ''}`} onClick={() => handlePlaybackRateChange(rate)}>{rate}x</Button>
+                                          ))}
+                                      </PopoverContent>
+                                  </Popover>
+                                </div>
+                            </div>
                         </PopoverContent>
                       </Popover>
                       <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white rounded-full" onClick={toggleFullscreen}>
@@ -282,17 +329,20 @@ function MarkClipPopover({ media, currentTime, onMarkClip, toast }: {media: Medi
     const [startTime, setStartTime] = React.useState(currentTime);
     const [endTime, setEndTime] = React.useState(currentTime + 10);
     const [tags, setTags] = React.useState("");
+    const [isOpen, setIsOpen] = React.useState(false);
 
     React.useEffect(() => {
         setTitle(media.title);
     }, [media.title])
 
     React.useEffect(() => {
-        setStartTime(currentTime);
-        if (endTime < currentTime) {
-            setEndTime(currentTime + 10);
+        if(isOpen) {
+            setStartTime(currentTime);
+            if (endTime < currentTime) {
+                setEndTime(currentTime + 10);
+            }
         }
-    }, [currentTime, endTime]);
+    }, [currentTime, endTime, isOpen]);
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -303,20 +353,21 @@ function MarkClipPopover({ media, currentTime, onMarkClip, toast }: {media: Medi
             endTime,
             tags: tags.split(',').map(t => t.trim()).filter(Boolean),
         });
-        toast({ title: "Clip marked!", description: "The clip has been saved to your 'Fav Parts'." });
-        setTitle(media.title);
-        setTags("");
+        toast({ title: "Clip marked!", description: "The clip has been saved to your 'Favorite Clips'." });
+        setIsOpen(false);
     };
 
     return (
-        <Popover>
+        <Popover open={isOpen} onOpenChange={setIsOpen}>
             <PopoverTrigger asChild>
                 <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white rounded-full"><Scissors /></Button>
             </PopoverTrigger>
-            <PopoverContent>
+            <PopoverContent align="end" side="top" className="w-80 bg-black/60 border-neutral-700 text-white backdrop-blur-md">
                 <form onSubmit={handleSubmit} className="grid gap-4">
-                    <h4 className="font-medium leading-none">Mark Clip</h4>
-                    <p className="text-sm text-muted-foreground">Save a segment of this video.</p>
+                    <div className="space-y-2">
+                        <h4 className="font-medium leading-none">Mark New Clip</h4>
+                        <p className="text-sm text-muted-foreground">Save a segment of this video.</p>
+                    </div>
                     <div className="grid gap-2">
                         <Label htmlFor="title">Title</Label>
                         <Input id="title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g., Cool part" required/>
@@ -341,3 +392,5 @@ function MarkClipPopover({ media, currentTime, onMarkClip, toast }: {media: Medi
         </Popover>
     )
 }
+
+    
