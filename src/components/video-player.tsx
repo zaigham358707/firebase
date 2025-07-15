@@ -24,8 +24,12 @@ import {
   Settings,
   Repeat,
   PictureInPicture,
+  HelpCircle,
+  SkipBack,
+  SkipForward
 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
+import { HelpDialog } from "./help-dialog";
 
 interface VideoPlayerProps {
   media: MediaFile;
@@ -46,6 +50,7 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
   const [isLooping, setIsLooping] = React.useState(false);
   const [isFullscreen, setIsFullscreen] = React.useState(false);
   const [showControls, setShowControls] = React.useState(true);
+  const [isHelpOpen, setIsHelpOpen] = React.useState(false);
   const controlsTimeoutRef = React.useRef<NodeJS.Timeout>();
 
   const { toast } = useToast();
@@ -131,6 +136,38 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
       video.pause();
     }
   }, []);
+
+  const seek = React.useCallback((time: number) => {
+    if(videoRef.current) {
+      videoRef.current.currentTime = time;
+      setProgress(time);
+    }
+  }, []);
+
+  const seekRelative = React.useCallback((offset: number) => {
+    if(videoRef.current) {
+      const newTime = Math.max(0, Math.min(duration, videoRef.current.currentTime + offset));
+      seek(newTime);
+    }
+  }, [duration, seek]);
+  
+  React.useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).tagName === 'INPUT') return;
+      switch(e.key.toLowerCase()){
+        case ' ': e.preventDefault(); togglePlay(); break;
+        case 'm': e.preventDefault(); setIsMuted(m => !m); break;
+        case 'f': e.preventDefault(); toggleFullscreen(); break;
+        case 'arrowleft': e.preventDefault(); seekRelative(-5); break;
+        case 'arrowright': e.preventDefault(); seekRelative(5); break;
+        case 'p': e.preventDefault(); togglePip(); break;
+        case '?': e.preventDefault(); setIsHelpOpen(o => !o); break;
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [togglePlay, seekRelative]);
+
   
   const handleVolumeChange = (value: number[]) => {
     const newVolume = value[0];
@@ -144,11 +181,7 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
   };
 
   const handleProgressChange = (value: number[]) => {
-    const newProgress = value[0];
-    setProgress(newProgress);
-    if (videoRef.current) {
-        videoRef.current.currentTime = newProgress;
-    }
+    seek(value[0]);
   };
   
   const toggleFullscreen = () => {
@@ -161,6 +194,26 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
       });
     } else {
       document.exitFullscreen();
+    }
+  };
+
+  const togglePip = async () => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    try {
+        if (document.pictureInPictureElement) {
+            await document.exitPictureInPicture();
+        } else if (document.pictureInPictureEnabled) {
+            await video.requestPictureInPicture();
+        }
+    } catch (error) {
+        console.error("PiP Error:", error);
+        toast({
+            variant: "destructive",
+            title: "Picture-in-Picture Error",
+            description: "Could not enter or exit Picture-in-Picture mode.",
+        });
     }
   };
 
@@ -185,6 +238,7 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
   };
 
   return (
+    <>
     <motion.div
       variants={backdropVariants}
       initial="hidden"
@@ -209,7 +263,6 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
               className="max-w-[100vw] max-h-[100vh] object-contain"
               onClick={togglePlay}
               onDoubleClick={toggleFullscreen}
-              loop={isLooping || !!clip}
             />
             <AnimatePresence>
             {showControls && (
@@ -242,6 +295,7 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
                   />
                   <div className="flex justify-between items-center text-white">
                     <div className="flex items-center gap-4">
+                      <Button variant="ghost" size="icon" onClick={() => seekRelative(-10)} className="text-white hover:bg-white/20 hover:text-white rounded-full"><SkipBack/></Button>
                       <Button
                         variant="ghost"
                         size="icon"
@@ -250,6 +304,7 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
                       >
                         {isPlaying ? <Pause className="fill-white" /> : <Play className="fill-white" />}
                       </Button>
+                      <Button variant="ghost" size="icon" onClick={() => seekRelative(10)} className="text-white hover:bg-white/20 hover:text-white rounded-full"><SkipForward/></Button>
                       <Popover>
                         <PopoverTrigger asChild>
                            <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white rounded-full">
@@ -258,12 +313,11 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
                         </PopoverTrigger>
                         <PopoverContent className="w-auto p-2 bg-black/50 border-neutral-700 -translate-y-2">
                              <Slider
-                                defaultValue={[isMuted ? 0 : volume]}
+                                value={[isMuted ? 0 : volume]}
                                 max={1}
                                 step={0.01}
                                 onValueChange={handleVolumeChange}
-                                className="cursor-pointer w-24"
-                                orientation="vertical"
+                                className="cursor-pointer w-24 h-2"
                              />
                         </PopoverContent>
                       </Popover>
@@ -292,6 +346,10 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
                                      <Label htmlFor="loop-video" className="text-sm flex items-center gap-2 font-normal"><Repeat className="w-3.5 h-3.5"/> Loop</Label>
                                      <Switch id="loop-video" checked={isLooping} onCheckedChange={setIsLooping} />
                                   </div>
+                                  <div className="flex items-center justify-between">
+                                     <Label htmlFor="pip-video" className="text-sm flex items-center gap-2 font-normal"><PictureInPicture className="w-3.5 h-3.5"/> Picture-in-Picture</Label>
+                                     <Button variant="ghost" size="icon" className="h-auto w-auto p-0" onClick={togglePip}><Switch id="pip-video" checked={!!document.pictureInPictureElement} /></Button>
+                                  </div>
                                   <Popover>
                                       <PopoverTrigger asChild>
                                           <Button variant="ghost" className="w-full justify-between">
@@ -300,8 +358,8 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
                                           </Button>
                                       </PopoverTrigger>
                                       <PopoverContent className="w-40 p-1">
-                                          {[0.5, 0.75, 1, 1.25, 1.5, 2].map(rate => (
-                                              <Button key={rate} variant="ghost" className={`w-full justify-start ${playbackRate === rate ? 'bg-accent' : ''}`} onClick={() => handlePlaybackRateChange(rate)}>{rate}x</Button>
+                                          {[0.25, 0.5, 0.75, 1, 1.25, 1.5, 2].map(rate => (
+                                              <Button key={rate} variant={playbackRate === rate ? 'secondary' : 'ghost'} className="w-full justify-start" onClick={() => handlePlaybackRateChange(rate)}>{rate}x</Button>
                                           ))}
                                       </PopoverContent>
                                   </Popover>
@@ -309,6 +367,7 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
                             </div>
                         </PopoverContent>
                       </Popover>
+                      <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white rounded-full" onClick={() => setIsHelpOpen(true)}><HelpCircle /></Button>
                       <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white rounded-full" onClick={toggleFullscreen}>
                         {isFullscreen ? <Minimize /> : <Maximize />}
                       </Button>
@@ -321,6 +380,8 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
             </AnimatePresence>
         </motion.div>
     </motion.div>
+    <HelpDialog isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
+    </>
   );
 }
 
@@ -375,11 +436,11 @@ function MarkClipPopover({ media, currentTime, onMarkClip, toast }: {media: Medi
                     <div className="grid grid-cols-2 gap-2">
                          <div className="grid gap-2">
                             <Label htmlFor="startTime">Start (s)</Label>
-                            <Input id="startTime" type="number" value={startTime.toFixed(2)} onChange={(e) => setStartTime(parseFloat(e.target.value))} required/>
+                            <Input id="startTime" type="number" step="0.01" value={startTime.toFixed(2)} onChange={(e) => setStartTime(parseFloat(e.target.value))} required/>
                         </div>
                          <div className="grid gap-2">
                             <Label htmlFor="endTime">End (s)</Label>
-                            <Input id="endTime" type="number" value={endTime.toFixed(2)} onChange={(e) => setEndTime(parseFloat(e.target.value))} required/>
+                            <Input id="endTime" type="number" step="0.01" value={endTime.toFixed(2)} onChange={(e) => setEndTime(parseFloat(e.target.value))} required/>
                         </div>
                     </div>
                      <div className="grid gap-2">
@@ -392,5 +453,3 @@ function MarkClipPopover({ media, currentTime, onMarkClip, toast }: {media: Medi
         </Popover>
     )
 }
-
-    

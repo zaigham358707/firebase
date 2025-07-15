@@ -11,17 +11,12 @@ import {
 } from "@/components/ui/dialog";
 
 const shortcuts = [
-    { keys: ["Space"], description: "Toggle Master Play/Pause" },
+    { keys: ["Space"], description: "Toggle Play/Pause" },
     { keys: ["F"], description: "Toggle Fullscreen" },
-    { keys: ["M"], description: "Toggle Global Mute" },
-    { keys: ["R"], description: "Reset all videos to time 0:00" },
-    { keys: ["G"], description: "Open Snapshot Gallery" },
-    { keys: ["?"], description: "Show this help dialog" },
-    { keys: ["←", "→"], description: "Seek master timeline by 5 seconds" },
-    { keys: [","], description: "Seek to previous frame" },
-    { keys: ["."], description: "Seek to next frame" },
-    { keys: ["1-9"], description: "Toggle Focus Mode for the corresponding video cell" },
-    { keys: ["S"], description: "Set current time as start point (when hovering a cell)" },
+    { keys: ["M"], description: "Toggle Mute" },
+    { keys: ["P"], description: "Toggle Picture-in-Picture" },
+    { keys: ["←", "→"], description: "Seek timeline by 5 seconds" },
+    { keys: ["?", "Esc"], description: "Show/Hide this help dialog" },
 ]
 
 export function HelpDialog({isOpen, onClose}: {isOpen: boolean, onClose: () => void}) {
@@ -32,7 +27,7 @@ export function HelpDialog({isOpen, onClose}: {isOpen: boolean, onClose: () => v
         <DialogHeader>
           <DialogTitle>Keyboard Shortcuts</DialogTitle>
           <DialogDescription>
-            Use these shortcuts to control the Grid Player.
+            Use these shortcuts to control the video player.
           </DialogDescription>
         </DialogHeader>
         <div className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 py-2">
