@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -41,6 +42,7 @@ import { ImageViewer } from "./image-viewer";
 import { CategorySuggestion } from "./category-suggestion";
 
 type View = "dashboard" | "favorites" | "fav-parts" | Category | 'search';
+type FilterType = "all" | "video" | "image" | "audio" | "document" | "archive";
 
 async function generateVideoThumbnail(file: File): Promise<string> {
     return new Promise((resolve) => {
@@ -56,12 +58,12 @@ async function generateVideoThumbnail(file: File): Promise<string> {
                 ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
                 resolve(canvas.toDataURL('image/jpeg'));
             } else {
-                resolve('https://placehold.co/600x400.png'); 
+                resolve('https://placehold.co/600x400.png');
             }
             URL.revokeObjectURL(video.src);
         };
         video.onerror = () => {
-            resolve('https://placehold.co/600x400.png'); 
+            resolve('https://placehold.co/600x400.png');
             URL.revokeObjectURL(video.src);
         };
     });
@@ -71,14 +73,14 @@ export function Dashboard() {
   const [mediaFiles, setMediaFiles] = React.useState<MediaFile[]>(initialMedia);
   const [categories, setCategories] = React.useState<Category[]>(initialCategories);
   const [favParts, setFavParts] = React.useState<FavPart[]>(initialFavParts);
-  
+
   const [activeView, setActiveView] = React.useState<View>("dashboard");
   const [selectedMedia, setSelectedMedia] = React.useState<MediaFile | null>(null);
   const [selectedClip, setSelectedClip] = React.useState<FavPart | null>(null);
   const [mediaForSuggestion, setMediaForSuggestion] = React.useState<MediaFile | null>(null);
-  
+
   const [searchQuery, setSearchQuery] = React.useState("");
-  const [filterType, setFilterType] = React.useState("all");
+  const [filterType, setFilterType] = React.useState<FilterType>("all");
   const [layout, setLayout] = React.useState<"grid" | "list">("grid");
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
@@ -94,7 +96,7 @@ export function Dashboard() {
       setSelectedMedia(media);
     }
   }
-  
+
   const handleClosePlayer = () => {
     setSelectedMedia(null);
     setSelectedClip(null);
@@ -107,7 +109,7 @@ export function Dashboard() {
     const newMediaFilesPromises = Array.from(files).map(async (file) => {
         const fileType = file.type.startsWith('video') ? 'video' : file.type.startsWith('image') ? 'image' : 'audio';
         const objectUrl = URL.createObjectURL(file);
-        
+
         let thumbnailUrl = 'https://placehold.co/600x400.png';
         if (fileType === 'image') {
             thumbnailUrl = objectUrl;
@@ -151,7 +153,7 @@ export function Dashboard() {
   const handleApplyCategory = (mediaId: string, newCategory: string) => {
     setMediaFiles(prev => prev.map(m => m.id === mediaId ? {...m, category: newCategory} : m));
   };
-  
+
   const filteredMedia = React.useMemo(() => {
     let media = mediaFiles;
 
@@ -164,9 +166,9 @@ export function Dashboard() {
     if (filterType !== "all") {
       media = media.filter((file) => file.type === filterType);
     }
-    
+
     if (searchQuery) {
-        media = media.filter(file => 
+        media = media.filter(file =>
             file.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
             file.tags.some(tag => tag.toLowerCase().includes(searchQuery.toLowerCase()))
         );
@@ -174,14 +176,14 @@ export function Dashboard() {
 
     return media;
   }, [activeView, mediaFiles, filterType, searchQuery]);
-  
+
   const getHeaderTitle = () => {
     if (activeView === "dashboard") return "All Files";
     if (activeView === "favorites") return "Favorites";
     if (activeView === "fav-parts") return "Favorite Clips";
     if (searchQuery) return `Search results for "${searchQuery}"`;
     if (typeof activeView === "object" && "name" in activeView) return activeView.name;
-    return "Data Platform";
+    return "MediaVerse";
   };
 
   return (
@@ -190,6 +192,8 @@ export function Dashboard() {
         activeView={activeView}
         setActiveView={setActiveView}
         categories={categories}
+        filterType={filterType}
+        setFilterType={setFilterType}
       />
       <SidebarInset>
         <SidebarHeader className="h-16 flex flex-row items-center justify-between border-b px-4 lg:px-6 bg-card">
@@ -221,7 +225,7 @@ export function Dashboard() {
                 multiple
                 accept="video/*,image/*,audio/*"
             />
-            
+
             <Button variant="ghost" size="icon"><Bell /></Button>
             <Button variant="ghost" size="icon"><BarChart2 /></Button>
             <Button variant="ghost" size="icon"><Settings /></Button>
@@ -232,7 +236,7 @@ export function Dashboard() {
         <SidebarContent className="p-4 lg:p-6 bg-background">
           <AnimatePresence mode="wait">
             <motion.div
-              key={typeof activeView === 'string' ? activeView : activeView.id}
+              key={activeView === 'dashboard' ? filterType : (typeof activeView === 'string' ? activeView : activeView.id)}
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -20 }}
@@ -253,7 +257,7 @@ export function Dashboard() {
           </AnimatePresence>
         </SidebarContent>
       </SidebarInset>
-      
+
       <AnimatePresence>
         {selectedMedia?.type === 'video' && (
           <VideoPlayer

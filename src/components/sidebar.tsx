@@ -1,3 +1,4 @@
+
 "use client";
 
 import type { Dispatch, SetStateAction } from "react";
@@ -27,17 +28,22 @@ import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 
 type View = "dashboard" | "favorites" | "fav-parts" | Category | 'search';
+type FilterType = "all" | "video" | "image" | "audio" | "document" | "archive";
 
 interface MediaVerseSidebarProps {
   activeView: View;
   setActiveView: Dispatch<SetStateAction<View>>;
   categories: Category[];
+  filterType: FilterType;
+  setFilterType: Dispatch<SetStateAction<FilterType>>;
 }
 
 export function MediaVerseSidebar({
   activeView,
   setActiveView,
   categories,
+  filterType,
+  setFilterType,
 }: MediaVerseSidebarProps) {
   const isViewActive = (view: View) => {
     if (typeof view === "string" && typeof activeView === "string") {
@@ -48,6 +54,11 @@ export function MediaVerseSidebar({
     }
     return false;
   };
+  
+  const handleFilterClick = (type: FilterType) => {
+    setActiveView("dashboard");
+    setFilterType(type);
+  }
 
   return (
     <Sidebar collapsible="icon" className="border-r bg-sidebar text-sidebar-foreground">
@@ -55,7 +66,7 @@ export function MediaVerseSidebar({
         <div className="flex items-center gap-3 p-2 group-data-[collapsible=icon]:-ml-8 transition-all duration-200">
           <MediaVerseLogo className="w-8 h-8 text-primary" />
           <span className="font-headline font-bold text-lg group-data-[collapsible=icon]:opacity-0">
-            Data Platform
+            MediaVerse
           </span>
         </div>
         <SidebarTrigger className="group-data-[collapsible=icon]:rotate-180" />
@@ -85,8 +96,8 @@ export function MediaVerseSidebar({
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
-              onClick={() => setActiveView("dashboard")}
-              isActive={isViewActive("dashboard")}
+              onClick={() => handleFilterClick("all")}
+              isActive={isViewActive("dashboard") && filterType === 'all'}
               tooltip="All Files"
             >
               <Home />
@@ -95,7 +106,8 @@ export function MediaVerseSidebar({
           </SidebarMenuItem>
           <SidebarMenuItem>
             <SidebarMenuButton
-              onClick={() => { /* Filter by video */ }}
+              onClick={() => handleFilterClick("video")}
+              isActive={isViewActive("dashboard") && filterType === 'video'}
               tooltip="Videos"
             >
               <FileVideo />
@@ -104,7 +116,8 @@ export function MediaVerseSidebar({
           </SidebarMenuItem>
            <SidebarMenuItem>
             <SidebarMenuButton
-              onClick={() => { /* Filter by image */ }}
+              onClick={() => handleFilterClick("image")}
+              isActive={isViewActive("dashboard") && filterType === 'image'}
               tooltip="Images"
             >
               <FileImage />
@@ -113,7 +126,8 @@ export function MediaVerseSidebar({
           </SidebarMenuItem>
            <SidebarMenuItem>
             <SidebarMenuButton
-              onClick={() => { /* Filter by audio */ }}
+              onClick={() => handleFilterClick("audio")}
+              isActive={isViewActive("dashboard") && filterType === 'audio'}
               tooltip="Audio"
             >
               <FileAudio />
@@ -122,7 +136,8 @@ export function MediaVerseSidebar({
           </SidebarMenuItem>
            <SidebarMenuItem>
             <SidebarMenuButton
-              onClick={() => { /* Filter by documents */ }}
+              onClick={() => handleFilterClick("document")}
+              isActive={isViewActive("dashboard") && filterType === 'document'}
               tooltip="Documents"
             >
               <FileText />
@@ -131,7 +146,8 @@ export function MediaVerseSidebar({
           </SidebarMenuItem>
            <SidebarMenuItem>
             <SidebarMenuButton
-              onClick={() => { /* Filter by archives */ }}
+              onClick={() => handleFilterClick("archive")}
+              isActive={isViewActive("dashboard") && filterType === 'archive'}
               tooltip="Archives"
             >
               <Archive />
