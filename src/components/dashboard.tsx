@@ -46,7 +46,7 @@ async function generateVideoThumbnail(file: File): Promise<string> {
     return new Promise((resolve) => {
         const video = document.createElement('video');
         video.src = URL.createObjectURL(file);
-        video.currentTime = 1; // Seek to 1 second to capture a frame
+        video.currentTime = 1;
         video.onloadeddata = () => {
             const canvas = document.createElement('canvas');
             canvas.width = video.videoWidth;
@@ -56,12 +56,12 @@ async function generateVideoThumbnail(file: File): Promise<string> {
                 ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
                 resolve(canvas.toDataURL('image/jpeg'));
             } else {
-                resolve('https://placehold.co/600x400.png'); // Fallback
+                resolve('https://placehold.co/600x400.png'); 
             }
             URL.revokeObjectURL(video.src);
         };
         video.onerror = () => {
-            resolve('https://placehold.co/600x400.png'); // Fallback on error
+            resolve('https://placehold.co/600x400.png'); 
             URL.revokeObjectURL(video.src);
         };
     });
@@ -74,6 +74,7 @@ export function Dashboard() {
   
   const [activeView, setActiveView] = React.useState<View>("dashboard");
   const [selectedMedia, setSelectedMedia] = React.useState<MediaFile | null>(null);
+  const [selectedClip, setSelectedClip] = React.useState<FavPart | null>(null);
   const [mediaForSuggestion, setMediaForSuggestion] = React.useState<MediaFile | null>(null);
   
   const [searchQuery, setSearchQuery] = React.useState("");
@@ -81,6 +82,23 @@ export function Dashboard() {
   const [layout, setLayout] = React.useState<"grid" | "list">("grid");
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
+  const handleSelectMedia = (media: MediaFile) => {
+    setSelectedClip(null);
+    setSelectedMedia(media);
+  }
+
+  const handlePlayClip = (clip: FavPart) => {
+    const media = mediaFiles.find(m => m.id === clip.mediaId);
+    if (media) {
+      setSelectedClip(clip);
+      setSelectedMedia(media);
+    }
+  }
+  
+  const handleClosePlayer = () => {
+    setSelectedMedia(null);
+    setSelectedClip(null);
+  }
 
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = event.target.files;
@@ -221,12 +239,12 @@ export function Dashboard() {
               transition={{ duration: 0.2 }}
             >
               {activeView === "fav-parts" ? (
-                <FavPartsList favParts={favParts} mediaFiles={mediaFiles} onSelectMedia={setSelectedMedia}/>
+                <FavPartsList favParts={favParts} mediaFiles={mediaFiles} onPlayClip={handlePlayClip}/>
               ) : (
                 <MediaGrid
                   mediaFiles={filteredMedia}
                   layout={layout}
-                  onSelectMedia={setSelectedMedia}
+                  onSelectMedia={handleSelectMedia}
                   onToggleFavorite={handleToggleFavorite}
                   onSuggestCategory={setMediaForSuggestion}
                 />
@@ -240,7 +258,8 @@ export function Dashboard() {
         {selectedMedia?.type === 'video' && (
           <VideoPlayer
             media={selectedMedia}
-            onClose={() => setSelectedMedia(null)}
+            clip={selectedClip}
+            onClose={handleClosePlayer}
             onMarkClip={handleMarkClip}
           />
         )}
@@ -262,5 +281,3 @@ export function Dashboard() {
     </SidebarProvider>
   );
 }
-
-    

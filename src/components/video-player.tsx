@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -24,11 +24,12 @@ import {
 
 interface VideoPlayerProps {
   media: MediaFile;
+  clip: FavPart | null;
   onClose: () => void;
   onMarkClip: (clip: Omit<FavPart, 'id'>) => void;
 }
 
-export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
+export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerProps) {
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const playerRef = React.useRef<HTMLDivElement>(null);
   const [isPlaying, setIsPlaying] = React.useState(true);
@@ -46,13 +47,21 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
     const video = videoRef.current;
     if (video) {
       const updateProgress = () => {
-        if (!video.seeking) {
-          setProgress(video.currentTime);
+        const currentTime = video.currentTime;
+        setProgress(currentTime);
+
+        if (clip && currentTime >= clip.endTime) {
+          video.currentTime = clip.startTime;
+          video.play();
         }
       };
+      
       const setVideoDuration = () => {
         if (video.duration && isFinite(video.duration)) {
           setDuration(video.duration);
+          if (clip) {
+            video.currentTime = clip.startTime;
+          }
         }
       };
 
@@ -65,7 +74,7 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
       video.addEventListener("play", handlePlay);
       video.addEventListener("pause", handlePause);
       
-      video.play().catch(() => setIsPlaying(false)); // Autoplay might be blocked
+      video.play().catch(() => setIsPlaying(false));
 
       return () => {
         video.removeEventListener("timeupdate", updateProgress);
@@ -75,7 +84,7 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
         video.removeEventListener("pause", handlePause);
       };
     }
-  }, [media.url]);
+  }, [media.url, clip]);
 
   const hideControls = React.useCallback(() => {
     if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
@@ -122,10 +131,10 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
 
   const handleProgressChange = (value: number[]) => {
     const newProgress = value[0];
+    setProgress(newProgress);
     if (videoRef.current) {
         videoRef.current.currentTime = newProgress;
     }
-    setProgress(newProgress);
   };
   
   const toggleFullscreen = () => {
@@ -154,7 +163,7 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
   };
   
   const formatTime = (timeInSeconds: number) => {
-    if (isNaN(timeInSeconds) || timeInSeconds <= 0) return "00:00";
+    if (isNaN(timeInSeconds) || timeInSeconds < 0) return "00:00";
     const date = new Date(0);
     date.setSeconds(timeInSeconds);
     const timeString = date.toISOString().substr(11, 8);
@@ -172,24 +181,28 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
         setShowControls(true);
         hideControls();
       }}
-      onMouseLeave={() => {
-        if (isPlaying) hideControls();
-      }}
+      onClick={onClose}
     >
         <motion.div
             ref={playerRef}
             variants={playerVariants}
             className="relative w-full h-full flex items-center justify-center"
+            onClick={(e) => e.stopPropagation()}
         >
             <video
               ref={videoRef}
               src={media.url}
-              className="w-full h-full object-contain"
+              className="max-w-[100vw] max-h-[100vh] object-contain"
               onClick={togglePlay}
               onDoubleClick={toggleFullscreen}
+              loop={!!clip}
             />
+            <AnimatePresence>
+            {showControls && (
             <motion.div
-              animate={{ opacity: showControls ? 1 : 0 }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
               className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent pointer-events-none"
             >
@@ -202,8 +215,9 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
                 <div className="flex flex-col gap-2">
                   <Slider
                     value={[progress]}
-                    max={duration || 1}
-                    step={1}
+                    min={clip ? clip.startTime : 0}
+                    max={clip ? clip.endTime : duration || 1}
+                    step={0.1}
                     onValueChange={handleProgressChange}
                     className="h-1.5 cursor-pointer"
                   />
@@ -229,15 +243,15 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
                           className="cursor-pointer"
                         />
                       </div>
-                      <span className="text-xs font-mono">{formatTime(progress)} / {formatTime(duration)}</span>
+                      <span className="text-xs font-mono">{formatTime(progress)} / {formatTime(clip ? clip.endTime : duration)}</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <MarkClipPopover 
-                        mediaId={media.id} 
+                      {!clip && <MarkClipPopover 
+                        media={media} 
                         currentTime={progress}
                         onMarkClip={onMarkClip} 
                         toast={toast} 
-                      />
+                      />}
                       <Popover>
                         <PopoverTrigger asChild>
                             <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white rounded-full"><Clock /></Button>
@@ -256,16 +270,22 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
                 </div>
               </div>
             </motion.div>
+            )}
+            </AnimatePresence>
         </motion.div>
     </motion.div>
   );
 }
 
-function MarkClipPopover({ mediaId, currentTime, onMarkClip, toast }: {mediaId: string, currentTime: number, onMarkClip: (clip: Omit<FavPart, 'id'>) => void, toast: any }) {
-    const [title, setTitle] = React.useState("");
+function MarkClipPopover({ media, currentTime, onMarkClip, toast }: {media: MediaFile, currentTime: number, onMarkClip: (clip: Omit<FavPart, 'id'>) => void, toast: any }) {
+    const [title, setTitle] = React.useState(media.title);
     const [startTime, setStartTime] = React.useState(currentTime);
     const [endTime, setEndTime] = React.useState(currentTime + 10);
     const [tags, setTags] = React.useState("");
+
+    React.useEffect(() => {
+        setTitle(media.title);
+    }, [media.title])
 
     React.useEffect(() => {
         setStartTime(currentTime);
@@ -277,14 +297,14 @@ function MarkClipPopover({ mediaId, currentTime, onMarkClip, toast }: {mediaId: 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         onMarkClip({
-            mediaId,
+            mediaId: media.id,
             title,
             startTime,
             endTime,
             tags: tags.split(',').map(t => t.trim()).filter(Boolean),
         });
         toast({ title: "Clip marked!", description: "The clip has been saved to your 'Fav Parts'." });
-        setTitle("");
+        setTitle(media.title);
         setTags("");
     };
 

@@ -9,10 +9,10 @@ import { Play } from "lucide-react";
 interface FavPartsListProps {
   favParts: FavPart[];
   mediaFiles: MediaFile[];
-  onSelectMedia: (media: MediaFile) => void;
+  onPlayClip: (clip: FavPart) => void;
 }
 
-export function FavPartsList({ favParts, mediaFiles, onSelectMedia }: FavPartsListProps) {
+export function FavPartsList({ favParts, mediaFiles, onPlayClip }: FavPartsListProps) {
   if (favParts.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
@@ -46,7 +46,7 @@ export function FavPartsList({ favParts, mediaFiles, onSelectMedia }: FavPartsLi
                         unoptimized={isBlobUrl}
                     />
                     <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                         <Button size="icon" className="rounded-full w-16 h-16" onClick={() => onSelectMedia(media)}>
+                         <Button size="icon" className="rounded-full w-16 h-16" onClick={() => onPlayClip(part)}>
                             <Play className="w-8 h-8 fill-background"/>
                          </Button>
                     </div>
