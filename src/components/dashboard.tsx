@@ -69,7 +69,7 @@ export function Dashboard() {
         type: fileType,
         title: file.name,
         url: objectUrl,
-        thumbnailUrl: fileType === 'image' ? objectUrl : undefined, 
+        thumbnailUrl: fileType === 'image' ? objectUrl : 'https://placehold.co/600x400.png',
         category: 'Uncategorized',
         tags: ['new', 'local'],
         isFavorite: false,
