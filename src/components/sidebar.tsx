@@ -22,12 +22,10 @@ import {
 } from "@/components/ui/accordion";
 import { MediaVerseLogo } from "./media-verse-logo";
 import { Home, Star, Film, Folder, Settings, Search, Plus, Bot, FileVideo, FileImage, FileAudio, FileText, Archive, Clock, Sparkles, Copy, Tags, BarChart2 } from "lucide-react";
-import { Progress } from "@/components/ui/progress";
-import type { Category } from "@/types";
+import type { Category, View } from "@/types";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 
-type View = "dashboard" | "favorites" | "fav-parts" | Category | 'search';
 type FilterType = "all" | "video" | "image" | "audio" | "document" | "archive";
 
 interface MediaVerseSidebarProps {
@@ -183,7 +181,14 @@ export function MediaVerseSidebar({
             </SidebarMenuButton>
           </SidebarMenuItem>
            <SidebarMenuItem>
-            <SidebarMenuButton tooltip="Recent"><Clock /><span>Recent</span></SidebarMenuButton>
+            <SidebarMenuButton
+                onClick={() => setActiveView("recent")}
+                isActive={isViewActive("recent")}
+                tooltip="Recent"
+            >
+                <Clock />
+                <span>Recent</span>
+            </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
 
@@ -192,30 +197,42 @@ export function MediaVerseSidebar({
 
         <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton tooltip="Large Files"><Sparkles /><span>Large Files</span></SidebarMenuButton>
+              <SidebarMenuButton 
+                onClick={() => setActiveView("large-files")}
+                isActive={isViewActive("large-files")}
+                tooltip="Large Files">
+                <Sparkles /><span>Large Files</span>
+               </SidebarMenuButton>
             </SidebarMenuItem>
             <SidebarMenuItem>
-              <SidebarMenuButton tooltip="Duplicates"><Copy /><span>Duplicates</span></SidebarMenuButton>
+              <SidebarMenuButton 
+                onClick={() => setActiveView("duplicates")}
+                isActive={isViewActive("duplicates")}
+                tooltip="Duplicates">
+                <Copy /><span>Duplicates</span>
+              </SidebarMenuButton>
             </SidebarMenuItem>
             <SidebarMenuItem>
-              <SidebarMenuButton tooltip="Untagged"><Tags /><span>Untagged</span></SidebarMenuButton>
+              <SidebarMenuButton 
+                onClick={() => setActiveView("untagged")}
+                isActive={isViewActive("untagged")}
+                tooltip="Untagged">
+                <Tags /><span>Untagged</span>
+              </SidebarMenuButton>
             </SidebarMenuItem>
             <SidebarMenuItem>
-              <SidebarMenuButton tooltip="Trending"><BarChart2 /><span>Trending</span></SidebarMenuButton>
+              <SidebarMenuButton
+                 onClick={() => setActiveView("trending")}
+                 isActive={isViewActive("trending")}
+                 tooltip="Trending">
+                 <BarChart2 /><span>Trending</span>
+               </SidebarMenuButton>
             </SidebarMenuItem>
         </SidebarMenu>
 
       </SidebarContent>
 
       <SidebarFooter className="p-4 mt-auto group-data-[collapsible=icon]:hidden">
-        <div className="text-xs text-muted-foreground">
-            <p className="font-semibold text-foreground">Storage</p>
-            <Progress value={33} className="h-1.5 my-2" />
-            <div className="flex justify-between">
-                <span>1 GB used</span>
-                <span>10 files</span>
-            </div>
-        </div>
         <SidebarSeparator className="my-4"/>
         <SidebarMenu>
           <SidebarMenuItem>
@@ -229,5 +246,3 @@ export function MediaVerseSidebar({
     </Sidebar>
   );
 }
-
-    

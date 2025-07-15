@@ -18,10 +18,12 @@ import {
   Search,
   SlidersHorizontal,
   Upload,
+  Loader2,
+  XCircle
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
-
-import type { MediaFile, Category, FavPart, AppSettings } from "@/types";
+import { useToast } from "@/hooks/use-toast";
+import type { MediaFile, Category, FavPart, AppSettings, View } from "@/types";
 
 import { MediaGrid } from "./media-grid";
 import { FavPartsList } from "./fav-parts-list";
@@ -31,12 +33,10 @@ import { CategorySuggestion } from "./category-suggestion";
 import { SettingsDialog } from "./settings-dialog";
 import { GridSettingsPopover } from "./grid-settings-popover";
 
-type View = "dashboard" | "favorites" | "fav-parts" | Category | 'search';
-type FilterType = "all" | "video" | "image" | "audio" | "document" | "archive";
-
 async function generateVideoThumbnail(file: File): Promise<{ thumbnailUrl: string, resolution: string, duration: number }> {
     return new Promise((resolve) => {
         const video = document.createElement('video');
+        video.preload = 'metadata';
         video.src = URL.createObjectURL(file);
         
         video.onloadeddata = () => {
@@ -105,12 +105,14 @@ export function Dashboard() {
   const [mediaForSuggestion, setMediaForSuggestion] = React.useState<MediaFile | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = React.useState(false);
   const [settings, setSettings] = React.useState<AppSettings>(defaultSettings);
+  const [isUploading, setIsUploading] = React.useState(false);
 
 
   const [searchQuery, setSearchQuery] = React.useState("");
-  const [filterType, setFilterType] = React.useState<FilterType>("all");
+  const [filterType, setFilterType] = React.useState<"all" | "video" | "image" | "audio" | "document" | "archive">("all");
   const [layout, setLayout] = React.useState<"grid" | "list">("grid");
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const { toast } = useToast();
 
   const handleSelectMedia = (media: MediaFile) => {
     setSelectedClip(null);
@@ -132,52 +134,69 @@ export function Dashboard() {
 
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = event.target.files;
-    if (!files) return;
+    if (!files || files.length === 0) return;
+    setIsUploading(true);
 
-    const newMediaFilesPromises = Array.from(files).map(async (file) => {
-        let fileType: MediaFile['type'] = 'image';
-        let thumbnailUrl = 'https://placehold.co/600x400.png';
-        let resolution;
-        let duration;
+    try {
+        const newMediaFilesPromises = Array.from(files).map(async (file) => {
+            let fileType: MediaFile['type'] = 'document';
+            let thumbnailUrl = 'https://placehold.co/400x400.png';
+            let resolution;
+            let duration;
 
-        if (file.type.startsWith('video')) {
-            fileType = 'video';
-            const videoData = await generateVideoThumbnail(file);
-            thumbnailUrl = videoData.thumbnailUrl;
-            resolution = videoData.resolution;
-            duration = videoData.duration;
-        } else if (file.type.startsWith('audio')) {
-            fileType = 'audio';
-            // audio files don't have visual thumbnails, keep placeholder
-        } else if (file.type.startsWith('image')) {
-            fileType = 'image';
-            thumbnailUrl = URL.createObjectURL(file);
-        } else {
-             // For other file types like documents/archives
-            fileType = 'document';
+            if (file.type.startsWith('video')) {
+                fileType = 'video';
+                const videoData = await generateVideoThumbnail(file);
+                thumbnailUrl = videoData.thumbnailUrl;
+                resolution = videoData.resolution;
+                duration = videoData.duration;
+            } else if (file.type.startsWith('audio')) {
+                fileType = 'audio';
+            } else if (file.type.startsWith('image')) {
+                fileType = 'image';
+                thumbnailUrl = URL.createObjectURL(file);
+            } else if (file.name.match(/\.(zip|rar|7z|tar)$/i)) {
+                fileType = 'archive';
+            }
+
+            const newMedia: MediaFile = {
+                id: `local-${Date.now()}-${file.name}`,
+                type: fileType,
+                title: file.name,
+                url: URL.createObjectURL(file),
+                thumbnailUrl: thumbnailUrl,
+                category: 'Uncategorized',
+                tags: ['new', 'local'],
+                isFavorite: false,
+                metadata: {
+                  size: file.size,
+                  createdAt: new Date().toISOString(),
+                  resolution,
+                  duration
+                },
+            };
+            return newMedia;
+        });
+
+        const newMediaFiles = await Promise.all(newMediaFilesPromises);
+        setMediaFiles(prev => [...prev, ...newMediaFiles]);
+        toast({
+            title: `${newMediaFiles.length} file(s) added successfully!`,
+            description: "They are now available in your library.",
+        });
+    } catch (error) {
+        console.error("File upload failed:", error);
+        toast({
+            variant: 'destructive',
+            title: 'Upload Failed',
+            description: 'There was an error processing your files.',
+        });
+    } finally {
+        setIsUploading(false);
+        if (fileInputRef.current) {
+            fileInputRef.current.value = "";
         }
-
-        const newMedia: MediaFile = {
-            id: `local-${Date.now()}-${file.name}`,
-            type: fileType,
-            title: file.name,
-            url: URL.createObjectURL(file),
-            thumbnailUrl: thumbnailUrl,
-            category: 'Uncategorized',
-            tags: ['new', 'local'],
-            isFavorite: false,
-            metadata: {
-              size: file.size,
-              createdAt: new Date().toISOString(),
-              resolution,
-              duration
-            },
-        };
-        return newMedia;
-    });
-
-    const newMediaFiles = await Promise.all(newMediaFilesPromises);
-    setMediaFiles(prev => [...prev, ...newMediaFiles]);
+    }
   };
 
   const handleToggleFavorite = (id: string) => {
@@ -199,16 +218,51 @@ export function Dashboard() {
   const filteredMedia = React.useMemo(() => {
     let media = [...mediaFiles];
 
+    // Main View Filter
     if (activeView === "favorites") {
       media = media.filter((file) => file.isFavorite);
     } else if (typeof activeView === "object" && "id" in activeView) {
       media = media.filter((file) => file.category === activeView.name);
+    } else if (typeof activeView === 'string') {
+        switch(activeView) {
+            case 'recent':
+                media.sort((a,b) => new Date(b.metadata.createdAt).getTime() - new Date(a.metadata.createdAt).getTime());
+                media = media.slice(0, 20); // Show 20 most recent
+                break;
+            case 'large-files':
+                media.sort((a, b) => b.metadata.size - a.metadata.size);
+                media = media.filter(f => f.metadata.size > 10 * 1024 * 1024); // > 10MB
+                break;
+            case 'untagged':
+                 media = media.filter(f => f.tags.length === 0 || (f.tags.length === 2 && f.tags.includes('new') && f.tags.includes('local')));
+                break;
+            case 'duplicates':
+                // Note: a more robust duplicate detection would use file hashes.
+                // For now, we use title and size as a proxy.
+                const seen = new Set();
+                const duplicates = new Set();
+                media.forEach(f => {
+                    const key = `${f.title}|${f.metadata.size}`;
+                    if (seen.has(key)) {
+                        duplicates.add(key);
+                    }
+                    seen.add(key);
+                });
+                media = media.filter(f => duplicates.has(`${f.title}|${f.metadata.size}`));
+                break;
+            case 'trending':
+                 // Placeholder for trending logic. For now, just show favorites.
+                 media = media.filter(f => f.isFavorite).sort((a,b) => Math.random() - 0.5);
+                break;
+        }
     }
 
+    // Type Filter
     if (filterType !== "all") {
       media = media.filter((file) => file.type === filterType);
     }
 
+    // Search Query Filter
     if (searchQuery) {
         media = media.filter(file =>
             file.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -216,7 +270,7 @@ export function Dashboard() {
         );
     }
     
-    // Sorting logic based on settings
+    // Default Sorting Logic
     const [sortBy, sortOrder] = settings.defaultSort.split('-');
     media.sort((a, b) => {
         let valA, valB;
@@ -244,15 +298,28 @@ export function Dashboard() {
 
     return media;
   }, [activeView, mediaFiles, filterType, searchQuery, settings.defaultSort]);
+  
+  const resetFilters = () => {
+    setActiveView('dashboard');
+    setFilterType('all');
+    setSearchQuery('');
+  }
 
   const getHeaderTitle = () => {
-    if (activeView === "dashboard") return "All Files";
+    if (activeView === "dashboard") return filterType === 'all' ? "All Files" : `${filterType.charAt(0).toUpperCase() + filterType.slice(1)}s`;
     if (activeView === "favorites") return "Favorites";
     if (activeView === "fav-parts") return "Favorite Clips";
+    if (activeView === "recent") return "Recent";
+    if (activeView === "large-files") return "Large Files";
+    if (activeView === "duplicates") return "Duplicates";
+    if (activeView === "untagged") return "Untagged";
+    if (activeView === "trending") return "Trending";
     if (searchQuery) return `Search results for "${searchQuery}"`;
     if (typeof activeView === "object" && "name" in activeView) return activeView.name;
     return "MediaVerse";
   };
+  
+  const isFilteredView = activeView !== 'dashboard' || filterType !== 'all';
 
   React.useEffect(() => {
     document.documentElement.className = settings.theme;
@@ -270,11 +337,19 @@ export function Dashboard() {
       />
       <SidebarInset>
         <SidebarHeader className="h-16 flex flex-row items-center justify-between border-b px-4 lg:px-6 bg-card">
-          <h1 className="text-lg font-headline font-semibold">{getHeaderTitle()}</h1>
+          <div className="flex items-center gap-4">
+            <h1 className="text-lg font-headline font-semibold">{getHeaderTitle()}</h1>
+            {isFilteredView && (
+                 <Button variant="ghost" size="sm" onClick={resetFilters} className="text-muted-foreground">
+                    <XCircle className="w-4 h-4 mr-2"/>
+                    Clear
+                 </Button>
+            )}
+          </div>
           <div className="flex items-center gap-2">
             <div className="relative w-full max-w-sm hidden md:block">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input type="search" placeholder="Search files, folders, and content..." className="pl-9 bg-background border-2 border-background focus:border-primary transition-colors" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+                <Input type="search" placeholder="Search files, folders..." className="pl-9 bg-background border-2 border-background focus:border-primary transition-colors" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
             </div>
 
             <div className="flex items-center gap-1 rounded-md bg-muted p-1">
@@ -286,9 +361,9 @@ export function Dashboard() {
                 </Button>
             </div>
 
-            <Button variant="default" onClick={() => fileInputRef.current?.click()}>
-              <Upload className="h-4 w-4 mr-2"/>
-              Upload
+            <Button variant="default" onClick={() => fileInputRef.current?.click()} disabled={isUploading}>
+              {isUploading ? <Loader2 className="h-4 w-4 mr-2 animate-spin"/> : <Upload className="h-4 w-4 mr-2"/>}
+              {isUploading ? 'Uploading...' : 'Upload'}
             </Button>
              <input
                 type="file"
@@ -296,7 +371,7 @@ export function Dashboard() {
                 onChange={handleFileUpload}
                 className="hidden"
                 multiple
-                accept="video/*,image/*,audio/*,application/pdf,application/zip"
+                accept="video/*,image/*,audio/*,application/pdf,application/zip,application/x-rar-compressed,application/x-7z-compressed"
             />
             
             <GridSettingsPopover settings={settings} setSettings={setSettings}>
@@ -308,7 +383,7 @@ export function Dashboard() {
         <SidebarContent className="p-4 lg:p-6 bg-background">
           <AnimatePresence mode="wait">
             <motion.div
-              key={activeView === 'dashboard' ? filterType : (typeof activeView === 'string' ? activeView : activeView.id)}
+              key={activeView === 'dashboard' ? `${filterType}-${searchQuery}` : (typeof activeView === 'string' ? `${activeView}-${searchQuery}` : `${activeView.id}-${searchQuery}`)}
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -20 }}

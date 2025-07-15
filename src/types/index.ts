@@ -1,9 +1,12 @@
 
+
 export interface Category {
   id: string;
   name: string;
   count: number;
 }
+
+export type View = 'dashboard' | 'favorites' | 'fav-parts' | 'recent' | 'large-files' | 'duplicates' | 'untagged' | 'trending' | Category | 'search';
 
 export interface MediaFile {
   id: string;
@@ -50,5 +53,3 @@ export interface AppSettings {
     defaultSort: 'createdAt-desc' | 'createdAt-asc' | 'title-asc' | 'title-desc' | 'size-asc' | 'size-desc';
     thumbnailFit: 'cover' | 'contain';
 }
-
-    
