@@ -1,6 +1,7 @@
 "use client";
 
 import type { Dispatch, SetStateAction } from "react";
+import * as React from "react";
 import {
   Sidebar,
   SidebarHeader,
@@ -10,6 +11,7 @@ import {
   SidebarMenuItem,
   SidebarMenuButton,
   SidebarSeparator,
+  SidebarFooter
 } from "@/components/ui/sidebar";
 import {
   Accordion,
@@ -18,9 +20,11 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { MediaVerseLogo } from "./media-verse-logo";
-import { Home, Star, Film, Folder, Settings } from "lucide-react";
+import { Home, Star, Film, Folder, Settings, Search, Plus, Bot, FileVideo, FileImage, FileAudio, FileText, Archive, Clock, Sparkles, Copy, Tags, BarChart2 } from "lucide-react";
+import { Progress } from "@/components/ui/progress";
 import type { Category } from "@/types";
 import { Button } from "./ui/button";
+import { Input } from "./ui/input";
 
 type View = "dashboard" | "favorites" | "fav-parts" | Category | 'search';
 
@@ -46,29 +50,100 @@ export function MediaVerseSidebar({
   };
 
   return (
-    <Sidebar collapsible="icon" className="border-r">
-      <SidebarHeader className="p-2 flex-row gap-2 items-center justify-between">
-        <div className="flex items-center gap-2 p-2 group-data-[collapsible=icon]:-ml-8 transition-all duration-200">
+    <Sidebar collapsible="icon" className="border-r bg-sidebar text-sidebar-foreground">
+      <SidebarHeader className="p-2 flex-row gap-2 items-center justify-between h-16">
+        <div className="flex items-center gap-3 p-2 group-data-[collapsible=icon]:-ml-8 transition-all duration-200">
           <MediaVerseLogo className="w-8 h-8 text-primary" />
-          <span className="font-headline font-semibold text-lg group-data-[collapsible=icon]:opacity-0">
-            MediaVerse
+          <span className="font-headline font-bold text-lg group-data-[collapsible=icon]:opacity-0">
+            Data Platform
           </span>
         </div>
         <SidebarTrigger className="group-data-[collapsible=icon]:rotate-180" />
       </SidebarHeader>
 
       <SidebarContent className="p-2">
+        <div className="px-2 mb-2 group-data-[collapsible=icon]:hidden">
+          <div className="relative">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input placeholder="Search files..." className="pl-8 h-9"/>
+          </div>
+        </div>
+
+        <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton tooltip="New"><Plus /><span>New</span></SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton tooltip="Auto"><Bot /><span>Auto</span></SidebarMenuButton>
+            </SidebarMenuItem>
+        </SidebarMenu>
+        
+        <SidebarSeparator className="my-2" />
+        
+        <div className="px-4 text-xs font-semibold text-muted-foreground mb-2 group-data-[collapsible=icon]:hidden">FILE TYPES</div>
+
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
               onClick={() => setActiveView("dashboard")}
               isActive={isViewActive("dashboard")}
-              tooltip="Dashboard"
+              tooltip="All Files"
             >
               <Home />
-              <span>Dashboard</span>
+              <span>All Files</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              onClick={() => { /* Filter by video */ }}
+              tooltip="Videos"
+            >
+              <FileVideo />
+              <span>Videos</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+           <SidebarMenuItem>
+            <SidebarMenuButton
+              onClick={() => { /* Filter by image */ }}
+              tooltip="Images"
+            >
+              <FileImage />
+              <span>Images</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+           <SidebarMenuItem>
+            <SidebarMenuButton
+              onClick={() => { /* Filter by audio */ }}
+              tooltip="Audio"
+            >
+              <FileAudio />
+              <span>Audio</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+           <SidebarMenuItem>
+            <SidebarMenuButton
+              onClick={() => { /* Filter by documents */ }}
+              tooltip="Documents"
+            >
+              <FileText />
+              <span>Documents</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+           <SidebarMenuItem>
+            <SidebarMenuButton
+              onClick={() => { /* Filter by archives */ }}
+              tooltip="Archives"
+            >
+              <Archive />
+              <span>Archives</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+
+        <SidebarSeparator className="my-2" />
+        <div className="px-4 text-xs font-semibold text-muted-foreground mb-2 group-data-[collapsible=icon]:hidden">COLLECTIONS</div>
+        
+        <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
               onClick={() => setActiveView("favorites")}
@@ -83,48 +158,47 @@ export function MediaVerseSidebar({
             <SidebarMenuButton
               onClick={() => setActiveView("fav-parts")}
               isActive={isViewActive("fav-parts")}
-              tooltip="Favorite Parts"
+              tooltip="Favorite Clips"
             >
               <Film />
-              <span>Fav Parts</span>
+              <span>Favorite Clips</span>
             </SidebarMenuButton>
+          </SidebarMenuItem>
+           <SidebarMenuItem>
+            <SidebarMenuButton tooltip="Recent"><Clock /><span>Recent</span></SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
 
-        <SidebarSeparator className="my-4" />
+        <SidebarSeparator className="my-2" />
+        <div className="px-4 text-xs font-semibold text-muted-foreground mb-2 group-data-[collapsible=icon]:hidden">SMART</div>
 
-        <Accordion type="single" collapsible defaultValue="categories">
-          <AccordionItem value="categories" className="border-none">
-            <AccordionTrigger className="px-2 py-1.5 text-sm hover:no-underline hover:bg-muted rounded-md group-data-[collapsible=icon]:justify-center">
-              <div className="flex items-center gap-2">
-                <Folder className="w-4 h-4" />
-                <span className="group-data-[collapsible=icon]:hidden">
-                  Categories
-                </span>
-              </div>
-            </AccordionTrigger>
-            <AccordionContent className="pt-2 group-data-[collapsible=icon]:hidden">
-              <div className="flex flex-col gap-1 ml-4 pl-2 border-l">
-                {categories.map((cat) => (
-                  <Button
-                    key={cat.id}
-                    variant="ghost"
-                    size="sm"
-                    className={`justify-start w-full ${
-                      typeof activeView === 'object' && activeView.id === cat.id ? 'bg-accent text-accent-foreground' : ''
-                    }`}
-                    onClick={() => setActiveView(cat)}
-                  >
-                    {cat.name}
-                  </Button>
-                ))}
-              </div>
-            </AccordionContent>
-          </AccordionItem>
-        </Accordion>
+        <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton tooltip="Large Files"><Sparkles /><span>Large Files</span></SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton tooltip="Duplicates"><Copy /><span>Duplicates</span></SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton tooltip="Untagged"><Tags /><span>Untagged</span></SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton tooltip="Trending"><BarChart2 /><span>Trending</span></SidebarMenuButton>
+            </SidebarMenuItem>
+        </SidebarMenu>
+
       </SidebarContent>
 
-      <SidebarContent className="p-2 mt-auto">
+      <SidebarFooter className="p-4 mt-auto group-data-[collapsible=icon]:hidden">
+        <div className="text-xs text-muted-foreground">
+            <p className="font-semibold text-foreground">Storage</p>
+            <Progress value={33} className="h-1.5 my-2" />
+            <div className="flex justify-between">
+                <span>1 GB used</span>
+                <span>10 files</span>
+            </div>
+        </div>
+        <SidebarSeparator className="my-4"/>
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton tooltip="Settings">
@@ -133,7 +207,7 @@ export function MediaVerseSidebar({
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
-      </SidebarContent>
+      </SidebarFooter>
     </Sidebar>
   );
 }

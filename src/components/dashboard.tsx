@@ -24,6 +24,10 @@ import {
   Search,
   SlidersHorizontal,
   Upload,
+  Bell,
+  BarChart2,
+  Settings,
+  MoreVertical
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 
@@ -65,7 +69,7 @@ export function Dashboard() {
         type: fileType,
         title: file.name,
         url: objectUrl,
-        thumbnailUrl: fileType === 'image' ? objectUrl : undefined, // Only use object URL for images
+        thumbnailUrl: fileType === 'image' ? objectUrl : undefined, 
         category: 'Uncategorized',
         tags: ['new', 'local'],
         isFavorite: false,
@@ -120,12 +124,12 @@ export function Dashboard() {
   }, [activeView, mediaFiles, filterType, searchQuery]);
   
   const getHeaderTitle = () => {
-    if (activeView === "dashboard") return "Dashboard";
+    if (activeView === "dashboard") return "All Files";
     if (activeView === "favorites") return "Favorites";
-    if (activeView === "fav-parts") return "Favorite Parts";
+    if (activeView === "fav-parts") return "Favorite Clips";
     if (searchQuery) return `Search results for "${searchQuery}"`;
     if (typeof activeView === "object" && "name" in activeView) return activeView.name;
-    return "MediaVerse";
+    return "Data Platform";
   };
 
   return (
@@ -136,38 +140,15 @@ export function Dashboard() {
         categories={categories}
       />
       <SidebarInset>
-        <SidebarHeader className="h-14 flex flex-row items-center justify-between border-b px-4 lg:px-6">
-          <h1 className="text-xl font-headline font-semibold">{getHeaderTitle()}</h1>
+        <SidebarHeader className="h-16 flex flex-row items-center justify-between border-b px-4 lg:px-6 bg-card">
+          <h1 className="text-lg font-headline font-semibold">{getHeaderTitle()}</h1>
           <div className="flex items-center gap-2">
-            <div className="relative w-full max-w-sm">
-                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                <Input type="search" placeholder="Search by name, tag..." className="pl-8 sm:w-[300px] md:w-[200px] lg:w-[300px]" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+            <div className="relative w-full max-w-sm hidden md:block">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input type="search" placeholder="Search files, folders, and content..." className="pl-9 bg-background border-2 border-background focus:border-primary transition-colors" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
             </div>
-            <Select value={filterType} onValueChange={setFilterType}>
-              <SelectTrigger className="w-[120px]">
-                <SlidersHorizontal className="h-4 w-4 mr-2" />
-                <SelectValue placeholder="Filter" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All</SelectItem>
-                <SelectItem value="video">Videos</SelectItem>
-                <SelectItem value="image">Images</SelectItem>
-                <SelectItem value="audio">Audio</SelectItem>
-              </SelectContent>
-            </Select>
-            <Button variant="outline" onClick={() => fileInputRef.current?.click()}>
-              <Upload className="h-4 w-4 mr-2"/>
-              Upload
-            </Button>
-            <input
-                type="file"
-                ref={fileInputRef}
-                onChange={handleFileUpload}
-                className="hidden"
-                multiple
-                accept="video/*,image/*,audio/*"
-            />
-            <div className="hidden md:flex items-center gap-1 rounded-md bg-muted p-1">
+
+            <div className="flex items-center gap-1 rounded-md bg-muted p-1">
                 <Button variant={layout === 'grid' ? 'secondary' : 'ghost'} size="icon" onClick={() => setLayout('grid')}>
                     <LayoutGrid className="h-4 w-4"/>
                 </Button>
@@ -175,9 +156,28 @@ export function Dashboard() {
                     <List className="h-4 w-4"/>
                 </Button>
             </div>
+
+            <Button variant="default" onClick={() => fileInputRef.current?.click()}>
+              <Upload className="h-4 w-4 mr-2"/>
+              Upload
+            </Button>
+             <input
+                type="file"
+                ref={fileInputRef}
+                onChange={handleFileUpload}
+                className="hidden"
+                multiple
+                accept="video/*,image/*,audio/*"
+            />
+            
+            <Button variant="ghost" size="icon"><Bell /></Button>
+            <Button variant="ghost" size="icon"><BarChart2 /></Button>
+            <Button variant="ghost" size="icon"><Settings /></Button>
+            <Button variant="ghost" size="icon"><MoreVertical /></Button>
+
           </div>
         </SidebarHeader>
-        <SidebarContent className="p-4 lg:p-6">
+        <SidebarContent className="p-4 lg:p-6 bg-background">
           <AnimatePresence mode="wait">
             <motion.div
               key={typeof activeView === 'string' ? activeView : activeView.id}

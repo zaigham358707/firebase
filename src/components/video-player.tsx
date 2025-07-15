@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import {
   Dialog,
   DialogContent,
@@ -61,6 +61,8 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
       };
       video.addEventListener("timeupdate", updateProgress);
       video.addEventListener("loadedmetadata", setVideoDuration);
+      video.play().catch(() => setIsPlaying(false)); // Autoplay might be blocked
+
       return () => {
         video.removeEventListener("timeupdate", updateProgress);
         video.removeEventListener("loadedmetadata", setVideoDuration);
@@ -90,14 +92,17 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
     return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
   }, []);
 
-  const togglePlay = () => setIsPlaying((p) => !p);
-
-  React.useEffect(() => {
-    if (videoRef.current) {
-      if (isPlaying) videoRef.current.play();
-      else videoRef.current.pause();
+  const togglePlay = React.useCallback(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (video.paused) {
+      video.play();
+      setIsPlaying(true);
+    } else {
+      video.pause();
+      setIsPlaying(false);
     }
-  }, [isPlaying]);
+  }, []);
 
   const handleVolumeChange = (value: number[]) => {
     const newVolume = value[0];
@@ -131,106 +136,115 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
     }
   };
 
+  const backdropVariants = {
+    hidden: { opacity: 0 },
+    visible: { opacity: 1 },
+  };
+
+  const playerVariants = {
+    hidden: { scale: 0.8, opacity: 0 },
+    visible: { scale: 1, opacity: 1, transition: { type: "spring", damping: 25, stiffness: 120 } },
+    exit: { scale: 0.8, opacity: 0, transition: { duration: 0.15 } },
+  };
+
   return (
-    <Dialog open={true} onOpenChange={onClose}>
-      <DialogContent className="p-0 border-0 max-w-6xl w-full h-[90vh] bg-black flex overflow-hidden">
-        <DialogTitle asChild>
-            <VisuallyHidden>{media.title}</VisuallyHidden>
-        </DialogTitle>
-        <div 
-          ref={playerRef}
-          className="relative w-full h-full group bg-black flex items-center justify-center"
-          onMouseMove={() => {
-            setShowControls(true);
-            hideControls();
-          }}
-          onMouseLeave={() => {
-            if (isPlaying) hideControls();
-          }}
+    <motion.div
+      variants={backdropVariants}
+      initial="hidden"
+      animate="visible"
+      exit="hidden"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm"
+      onMouseDown={onClose}
+    >
+      <motion.div
+        ref={playerRef}
+        variants={playerVariants}
+        className="relative w-full max-w-4xl aspect-video group bg-black rounded-lg overflow-hidden shadow-2xl"
+        onMouseMove={() => {
+          setShowControls(true);
+          hideControls();
+        }}
+        onMouseLeave={() => {
+          if (isPlaying) hideControls();
+        }}
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        <DialogTitle asChild><VisuallyHidden>{media.title}</VisuallyHidden></DialogTitle>
+        <video
+          ref={videoRef}
+          src={media.url}
+          className="w-full h-full"
+          onClick={togglePlay}
+        />
+        <motion.div
+          animate={{ opacity: showControls ? 1 : 0 }}
+          transition={{ duration: 0.2 }}
+          className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent pointer-events-none"
         >
-          <video
-            ref={videoRef}
-            src={media.url}
-            className="w-full h-auto max-h-full"
-            autoPlay
-            onClick={togglePlay}
-          />
-          <AnimatePresence>
-          {showControls &&
-            <motion.div 
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{duration: 0.2}}
-              className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent pointer-events-none"
-            >
-              <div className="absolute top-4 right-4 z-10 pointer-events-auto">
-                 <Button variant="ghost" size="icon" onClick={onClose} className="text-white hover:bg-white/20 hover:text-white">
-                    <X />
-                 </Button>
-              </div>
-              <div className="absolute bottom-0 left-0 right-0 p-4 z-10 pointer-events-auto">
-                <div className="flex flex-col gap-2">
-                  <Slider
-                    value={[progress]}
-                    max={1}
-                    step={0.001}
-                    onValueChange={handleProgressChange}
-                    className="h-2"
-                  />
-                  <div className="flex justify-between items-center text-white">
-                    <div className="flex items-center gap-4">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={togglePlay}
-                        className="text-white hover:bg-white/20 hover:text-white"
-                      >
-                        {isPlaying ? <Pause /> : <Play />}
-                      </Button>
-                      <div className="flex items-center gap-2 w-32">
-                        <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white" onClick={() => handleVolumeChange([volume > 0 ? 0 : 1])}>
-                            {volume === 0 ? <VolumeX/> : volume < 0.5 ? <Volume1/> : <Volume2/>}
-                        </Button>
-                        <Slider
-                          value={[volume]}
-                          max={1}
-                          step={0.01}
-                          onValueChange={handleVolumeChange}
-                        />
-                      </div>
-                      <span className="text-xs font-mono">{new Date(progress * duration * 1000).toISOString().substr(14, 5)} / {new Date(duration * 1000).toISOString().substr(14, 5)}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <MarkClipPopover 
-                        mediaId={media.id} 
-                        currentTime={progress * duration}
-                        onMarkClip={onMarkClip} 
-                        toast={toast} 
-                      />
-                      <Popover>
-                        <PopoverTrigger asChild>
-                           <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white"><Clock /></Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-40">
-                            {[0.5, 1, 1.5, 2].map(rate => (
-                                <Button key={rate} variant="ghost" className={`w-full justify-start ${playbackRate === rate ? 'bg-accent' : ''}`} onClick={() => handlePlaybackRateChange(rate)}>{rate}x</Button>
-                            ))}
-                        </PopoverContent>
-                      </Popover>
-                      <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white" onClick={toggleFullscreen}>
-                        {isFullscreen ? <Minimize /> : <Maximize />}
-                      </Button>
-                    </div>
+          <div className="absolute top-2 right-2 z-10 pointer-events-auto">
+              <Button variant="ghost" size="icon" onClick={onClose} className="text-white hover:bg-white/20 hover:text-white rounded-full">
+                <X />
+              </Button>
+          </div>
+          <div className="absolute bottom-0 left-0 right-0 p-4 z-10 pointer-events-auto">
+            <div className="flex flex-col gap-2">
+              <Slider
+                value={[progress]}
+                max={1}
+                step={0.001}
+                onValueChange={handleProgressChange}
+                className="h-1.5"
+              />
+              <div className="flex justify-between items-center text-white">
+                <div className="flex items-center gap-4">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={togglePlay}
+                    className="text-white hover:bg-white/20 hover:text-white rounded-full"
+                  >
+                    {isPlaying ? <Pause className="fill-white" /> : <Play className="fill-white" />}
+                  </Button>
+                  <div className="flex items-center gap-2 w-32">
+                    <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white rounded-full" onClick={() => handleVolumeChange([volume > 0 ? 0 : 1])}>
+                        {volume === 0 ? <VolumeX/> : volume < 0.5 ? <Volume1/> : <Volume2/>}
+                    </Button>
+                    <Slider
+                      value={[volume]}
+                      max={1}
+                      step={0.01}
+                      onValueChange={handleVolumeChange}
+                    />
                   </div>
+                  <span className="text-xs font-mono">{new Date(progress * duration * 1000).toISOString().substr(14, 5)} / {new Date(duration * 1000).toISOString().substr(14, 5)}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <MarkClipPopover 
+                    mediaId={media.id} 
+                    currentTime={progress * duration}
+                    onMarkClip={onMarkClip} 
+                    toast={toast} 
+                  />
+                  <Popover>
+                    <PopoverTrigger asChild>
+                        <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white rounded-full"><Clock /></Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-40 p-1">
+                        {[0.5, 1, 1.5, 2].map(rate => (
+                            <Button key={rate} variant="ghost" className={`w-full justify-start ${playbackRate === rate ? 'bg-accent' : ''}`} onClick={() => handlePlaybackRateChange(rate)}>{rate}x</Button>
+                        ))}
+                    </PopoverContent>
+                  </Popover>
+                  <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white rounded-full" onClick={toggleFullscreen}>
+                    {isFullscreen ? <Minimize /> : <Maximize />}
+                  </Button>
                 </div>
               </div>
-            </motion.div>
-          }
-          </AnimatePresence>
-        </div>
-      </DialogContent>
-    </Dialog>
+            </div>
+          </div>
+        </motion.div>
+      </motion.div>
+    </motion.div>
   );
 }
 
@@ -264,7 +278,7 @@ function MarkClipPopover({ mediaId, currentTime, onMarkClip, toast }: {mediaId: 
     return (
         <Popover>
             <PopoverTrigger asChild>
-                <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white"><Scissors /></Button>
+                <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white rounded-full"><Scissors /></Button>
             </PopoverTrigger>
             <PopoverContent>
                 <form onSubmit={handleSubmit} className="grid gap-4">
