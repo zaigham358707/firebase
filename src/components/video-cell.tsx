@@ -10,6 +10,7 @@ import type { MediaFile, VideoCellState } from "@/types";
 import { VideoCellPopover } from "./video-cell-popover";
 import { useDroppable, useDraggable } from "@dnd-kit/core";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
+import { initialCellState } from "./grid-player";
 
 interface VideoCellProps {
   index: number;
@@ -60,6 +61,7 @@ export function VideoCell({
 }: VideoCellProps) {
   const { media, isPlaying, transform, aspectRatio, progress, duration, startTime, isMuted, volume } = cellState;
   const cellRef = React.useRef<HTMLDivElement>(null);
+  const [isHovered, setIsHovered] = React.useState(false);
 
   const isActive = activeVideoSlot === index;
 
@@ -83,8 +85,8 @@ export function VideoCell({
     }
   }, [isPlaying, isGlobalMuted, isMuted, volume, masterVolume, cellState.isLooping, cellState.playbackRate, index, duration, startTime]);
 
-  const toggleIndividualPlay = (e: React.MouseEvent) => {
-    e.stopPropagation();
+  const toggleIndividualPlay = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
     if (media) {
         updateGridState(index, { isPlaying: !isPlaying });
     }
@@ -161,6 +163,8 @@ export function VideoCell({
         onDragEnter={() => setDragOver(index)}
         onDragLeave={() => setDragOver(null)}
         onDrop={onSlotDrop}
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
     >
       {media ? (
         <div className="w-full h-full relative flex flex-col">
@@ -179,7 +183,7 @@ export function VideoCell({
             </Button>
           </div>
 
-          <div className="w-full flex-grow relative overflow-hidden" onClick={toggleIndividualPlay}>
+          <div className="w-full flex-grow relative overflow-hidden" onClick={() => toggleIndividualPlay()}>
             <video
               id={`video-${index}`}
               ref={videoRef}
@@ -202,22 +206,17 @@ export function VideoCell({
           </div>
           
           <div 
-            className="w-full h-12 bg-gradient-to-t from-black/60 to-transparent flex-shrink-0 flex flex-col justify-end p-2 gap-1.5"
+            className={cn(
+              "absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-black/70 to-transparent flex flex-col justify-end p-2 gap-1.5 transition-opacity",
+              isHovered ? "opacity-100" : "opacity-0"
+            )}
             onClick={e => e.stopPropagation()}
            >
-            <Slider
-                value={[progress]}
-                min={startTime}
-                max={duration || 1}
-                step={0.1}
-                onValueChange={handleIndividualSeek}
-                className="h-1.5 cursor-pointer absolute top-0 left-0 right-0"
-            />
             <div className="flex justify-between items-center">
                 <div className="flex items-center gap-1">
                     <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7 text-white hover:bg-white/20 hover:text-white" onClick={toggleIndividualPlay}>
                         {isPlaying ? <Pause className="h-4 w-4 fill-white"/> : <Play className="h-4 w-4 fill-white"/>}
-                    </Button></TooltipTrigger><TooltipContent side="top"><p>{isPlaying ? 'Pause' : 'Play'} (Space)</p></TooltipContent></Tooltip>
+                    </Button></TooltipTrigger><TooltipContent side="top"><p>{isPlaying ? 'Pause' : 'Play'}</p></TooltipContent></Tooltip>
                     
                     <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7 text-white hover:bg-white/20 hover:text-white" onClick={toggleMute}>
                         {isMuted ? <VolumeX className="h-4 w-4"/> : <Volume2 className="h-4 w-4"/>}
@@ -246,6 +245,18 @@ export function VideoCell({
                 </div>
             </div>
           </div>
+          <Slider
+              value={[progress]}
+              min={startTime}
+              max={duration || 1}
+              step={0.1}
+              onValueChange={handleIndividualSeek}
+              className={cn(
+                "h-1.5 cursor-pointer absolute bottom-0 left-0 right-0",
+                isHovered ? "opacity-100" : "opacity-0"
+              )}
+              onClick={e => e.stopPropagation()}
+          />
         </div>
       ) : (
         <Button variant="ghost" onClick={() => handleOpenDialog(index)} className="flex flex-col h-32 w-48 gap-2 text-neutral-400 border-2 border-dashed border-neutral-700 hover:bg-neutral-800 hover:text-white hover:border-primary">

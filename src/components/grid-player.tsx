@@ -195,7 +195,6 @@ export function GridPlayer({ allMediaFiles, processFiles }: { allMediaFiles: Med
   };
 
   const handleMasterPlayPause = (play: boolean) => {
-    setIsMasterPlaying(play);
     gridState.forEach((cell, index) => {
         if (cell.media) {
             if (activeVideoSlot !== null && activeVideoSlot !== index) {
@@ -207,25 +206,13 @@ export function GridPlayer({ allMediaFiles, processFiles }: { allMediaFiles: Med
   };
 
   React.useEffect(() => {
-    gridState.forEach((cell, index) => {
-      if (!cell.media) return;
-      if (activeVideoSlot !== null) {
-        if (index !== activeVideoSlot && cell.isPlaying) {
-          updateGridState(index, { isPlaying: false });
-        }
-      }
-    });
-    if (activeVideoSlot === null) {
-      handleMasterPlayPause(isMasterPlaying);
-    }
-  }, [activeVideoSlot, isMasterPlaying, updateGridState]);
-
-  React.useEffect(() => {
+    // Sync master play state with individual states
     const anyVideoPlaying = activeVideoSlot !== null 
-        ? gridState[activeVideoSlot]?.isPlaying 
-        : gridState.some(cell => cell.isPlaying);
+      ? gridState[activeVideoSlot]?.isPlaying 
+      : gridState.some(cell => cell.isPlaying);
+      
     if (isMasterPlaying !== anyVideoPlaying) {
-      setIsMasterPlaying(!!anyVideoPlaying);
+        setIsMasterPlaying(!!anyVideoPlaying);
     }
   }, [gridState, activeVideoSlot, isMasterPlaying]);
   
@@ -250,9 +237,15 @@ export function GridPlayer({ allMediaFiles, processFiles }: { allMediaFiles: Med
      setActiveVideoSlot(null);
   };
 
-  const handleMasterSeek = (value: number[]) => {
-      const time = value[0];
+  const handleMasterSeek = (value: number[], seekEnd: boolean = true) => {
+    const time = value[0];
+    if (seekEnd) {
       handleSyncAllToTime(time);
+    } else {
+      // Potentially show a preview time on the timeline without seeking yet
+      // For now, it seeks immediately
+      handleSyncAllToTime(time);
+    }
   };
   
   const maxDuration = React.useMemo(() => {
