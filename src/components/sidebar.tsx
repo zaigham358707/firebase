@@ -26,14 +26,10 @@ import type { Category, View } from "@/types";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 
-type FilterType = "all" | "video" | "image" | "audio" | "document" | "archive";
-
 interface MediaVerseSidebarProps {
   activeView: View;
   setActiveView: Dispatch<SetStateAction<View>>;
   categories: Category[];
-  filterType: FilterType;
-  setFilterType: Dispatch<SetStateAction<FilterType>>;
   onSettingsClick: () => void;
 }
 
@@ -41,8 +37,6 @@ export function MediaVerseSidebar({
   activeView,
   setActiveView,
   categories,
-  filterType,
-  setFilterType,
   onSettingsClick,
 }: MediaVerseSidebarProps) {
   const isViewActive = (view: View) => {
@@ -54,11 +48,6 @@ export function MediaVerseSidebar({
     }
     return false;
   };
-  
-  const handleFilterClick = (type: FilterType) => {
-    setActiveView("dashboard");
-    setFilterType(type);
-  }
 
   return (
     <Sidebar collapsible="icon" className="border-r bg-sidebar text-sidebar-foreground">
@@ -96,8 +85,8 @@ export function MediaVerseSidebar({
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
-              onClick={() => handleFilterClick("all")}
-              isActive={isViewActive("dashboard") && filterType === 'all'}
+              onClick={() => setActiveView("dashboard")}
+              isActive={isViewActive("dashboard")}
               tooltip="All Files"
             >
               <Home />
@@ -118,62 +107,6 @@ export function MediaVerseSidebar({
 
         <SidebarSeparator className="my-2" />
         
-        <div className="px-4 text-xs font-semibold text-muted-foreground mb-2 group-data-[collapsible=icon]:hidden">FILE TYPES</div>
-
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              onClick={() => handleFilterClick("video")}
-              isActive={isViewActive("dashboard") && filterType === 'video'}
-              tooltip="Videos"
-            >
-              <FileVideo />
-              <span>Videos</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-           <SidebarMenuItem>
-            <SidebarMenuButton
-              onClick={() => handleFilterClick("image")}
-              isActive={isViewActive("dashboard") && filterType === 'image'}
-              tooltip="Images"
-            >
-              <FileImage />
-              <span>Images</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-           <SidebarMenuItem>
-            <SidebarMenuButton
-              onClick={() => handleFilterClick("audio")}
-              isActive={isViewActive("dashboard") && filterType === 'audio'}
-              tooltip="Audio"
-            >
-              <FileAudio />
-              <span>Audio</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-           <SidebarMenuItem>
-            <SidebarMenuButton
-              onClick={() => handleFilterClick("document")}
-              isActive={isViewActive("dashboard") && filterType === 'document'}
-              tooltip="Documents"
-            >
-              <FileText />
-              <span>Documents</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-           <SidebarMenuItem>
-            <SidebarMenuButton
-              onClick={() => handleFilterClick("archive")}
-              isActive={isViewActive("dashboard") && filterType === 'archive'}
-              tooltip="Archives"
-            >
-              <Archive />
-              <span>Archives</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-
-        <SidebarSeparator className="my-2" />
         <div className="px-4 text-xs font-semibold text-muted-foreground mb-2 group-data-[collapsible=icon]:hidden">COLLECTIONS</div>
         
         <SidebarMenu>

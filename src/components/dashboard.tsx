@@ -18,7 +18,13 @@ import {
   SlidersHorizontal,
   Upload,
   Loader2,
-  XCircle
+  XCircle,
+  Video,
+  ImageIcon,
+  Music,
+  FileText,
+  Archive,
+  ArrowUpDown
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
@@ -33,6 +39,8 @@ import { SettingsDialog } from "./settings-dialog";
 import { GridSettingsPopover } from "./grid-settings-popover";
 import { GridPlayer } from "./grid-player";
 import { UploadProgress } from "./upload-progress";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
+import { cn } from "@/lib/utils";
 
 async function generateVideoThumbnail(
   file: File,
@@ -122,6 +130,15 @@ const defaultSettings: AppSettings = {
     defaultSort: 'createdAt-desc',
     thumbnailFit: 'cover',
 };
+
+const sortOptions = [
+    { value: 'createdAt-desc', label: 'Newest First' },
+    { value: 'createdAt-asc', label: 'Oldest First' },
+    { value: 'title-asc', label: 'Title (A-Z)' },
+    { value: 'title-desc', label: 'Title (Z-A)' },
+    { value: 'size-desc', label: 'Size (Largest)' },
+    { value: 'size-asc', label: 'Size (Smallest)' },
+];
 
 export function Dashboard() {
   const [mediaFiles, setMediaFiles] = React.useState<MediaFile[]>([]);
@@ -332,7 +349,7 @@ export function Dashboard() {
         );
     }
     
-    // Default Sorting Logic
+    // Sorting Logic
     const [sortBy, sortOrder] = settings.defaultSort.split('-');
     media.sort((a, b) => {
         let valA, valB;
@@ -368,7 +385,7 @@ export function Dashboard() {
   }
 
   const getHeaderTitle = () => {
-    if (activeView === "dashboard") return filterType === 'all' ? "All Files" : `${filterType.charAt(0).toUpperCase() + filterType.slice(1)}s`;
+    if (activeView === "dashboard") return "All Files";
     if (activeView === "favorites") return "Favorites";
     if (activeView === "fav-parts") return "Favorite Clips";
     if (activeView === "recent") return "Recent";
@@ -406,8 +423,6 @@ export function Dashboard() {
         activeView={activeView}
         setActiveView={setActiveView}
         categories={categories}
-        filterType={filterType}
-        setFilterType={setFilterType}
         onSettingsClick={() => setIsSettingsOpen(true)}
       />
       <SidebarInset>
@@ -432,17 +447,33 @@ export function Dashboard() {
                 
                     <div className="relative w-full max-w-sm hidden md:block">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input type="search" placeholder="Search files, folders..." className="pl-9 bg-background border-2 border-background focus:border-primary transition-colors" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+                        <Input type="search" placeholder="Search files..." className="pl-9 bg-background focus:border-primary transition-colors" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
                     </div>
 
-                    <div className="flex items-center gap-1 rounded-md bg-muted p-1">
-                        <Button variant={layout === 'grid' ? 'secondary' : 'ghost'} size="icon" onClick={() => setLayout('grid')}>
-                            <LayoutGrid className="h-4 w-4"/>
-                        </Button>
-                        <Button variant={layout === 'list' ? 'secondary' : 'ghost'} size="icon" onClick={() => setLayout('list')}>
-                            <List className="h-4 w-4"/>
-                        </Button>
+                    <div className="items-center gap-1 rounded-md bg-muted p-1 hidden lg:flex">
+                        <Button variant={filterType === 'all' ? 'secondary' : 'ghost'} size="sm" className="px-3" onClick={() => setFilterType('all')}>All</Button>
+                        <Button variant={filterType === 'video' ? 'secondary' : 'ghost'} size="sm" onClick={() => setFilterType('video')}><Video className="w-4 h-4 mr-2"/>Video</Button>
+                        <Button variant={filterType === 'image' ? 'secondary' : 'ghost'} size="sm" onClick={() => setFilterType('image')}><ImageIcon className="w-4 h-4 mr-2"/>Image</Button>
+                        <Button variant={filterType === 'audio' ? 'secondary' : 'ghost'} size="sm" onClick={() => setFilterType('audio')}><Music className="w-4 h-4 mr-2"/>Audio</Button>
                     </div>
+
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="outline">
+                                <ArrowUpDown className="w-4 h-4 mr-2"/>
+                                {sortOptions.find(o => o.value === settings.defaultSort)?.label || 'Sort By'}
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent>
+                            <DropdownMenuRadioGroup value={settings.defaultSort} onValueChange={(v) => setSettings({...settings, defaultSort: v as AppSettings['defaultSort']})}>
+                                {sortOptions.map(option => (
+                                    <DropdownMenuRadioItem key={option.value} value={option.value}>
+                                        {option.label}
+                                    </DropdownMenuRadioItem>
+                                ))}
+                            </DropdownMenuRadioGroup>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
 
                     <Button variant="default" onClick={() => fileInputRef.current?.click()} disabled={isUploading}>
                       {isUploading ? <Loader2 className="h-4 w-4 mr-2 animate-spin"/> : <Upload className="h-4 w-4 mr-2"/>}
