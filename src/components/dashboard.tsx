@@ -42,6 +42,31 @@ import { CategorySuggestion } from "./category-suggestion";
 
 type View = "dashboard" | "favorites" | "fav-parts" | Category | 'search';
 
+async function generateVideoThumbnail(file: File): Promise<string> {
+    return new Promise((resolve) => {
+        const video = document.createElement('video');
+        video.src = URL.createObjectURL(file);
+        video.currentTime = 1; // Seek to 1 second to capture a frame
+        video.onloadeddata = () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                resolve(canvas.toDataURL('image/jpeg'));
+            } else {
+                resolve('https://placehold.co/600x400.png'); // Fallback
+            }
+            URL.revokeObjectURL(video.src);
+        };
+        video.onerror = () => {
+            resolve('https://placehold.co/600x400.png'); // Fallback on error
+            URL.revokeObjectURL(video.src);
+        };
+    });
+}
+
 export function Dashboard() {
   const [mediaFiles, setMediaFiles] = React.useState<MediaFile[]>(initialMedia);
   const [categories] = React.useState<Category[]>(initialCategories);
@@ -57,30 +82,39 @@ export function Dashboard() {
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
 
-  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = event.target.files;
     if (!files) return;
 
-    const newMediaFiles: MediaFile[] = Array.from(files).map(file => {
-      const fileType = file.type.startsWith('video') ? 'video' : file.type.startsWith('image') ? 'image' : 'audio';
-      const objectUrl = URL.createObjectURL(file);
-      const newMedia: MediaFile = {
-        id: `local-${Date.now()}-${file.name}`,
-        type: fileType,
-        title: file.name,
-        url: objectUrl,
-        thumbnailUrl: fileType === 'image' ? objectUrl : 'https://placehold.co/600x400.png',
-        category: 'Uncategorized',
-        tags: ['new', 'local'],
-        isFavorite: false,
-        metadata: {
-          size: file.size,
-          createdAt: new Date().toISOString(),
-        },
-      };
-      return newMedia;
+    const newMediaFilesPromises = Array.from(files).map(async (file) => {
+        const fileType = file.type.startsWith('video') ? 'video' : file.type.startsWith('image') ? 'image' : 'audio';
+        const objectUrl = URL.createObjectURL(file);
+        
+        let thumbnailUrl = 'https://placehold.co/600x400.png';
+        if (fileType === 'image') {
+            thumbnailUrl = objectUrl;
+        } else if (fileType === 'video') {
+            thumbnailUrl = await generateVideoThumbnail(file);
+        }
+
+        const newMedia: MediaFile = {
+            id: `local-${Date.now()}-${file.name}`,
+            type: fileType,
+            title: file.name,
+            url: objectUrl,
+            thumbnailUrl: thumbnailUrl,
+            category: 'Uncategorized',
+            tags: ['new', 'local'],
+            isFavorite: false,
+            metadata: {
+              size: file.size,
+              createdAt: new Date().toISOString(),
+            },
+        };
+        return newMedia;
     });
 
+    const newMediaFiles = await Promise.all(newMediaFilesPromises);
     setMediaFiles(prev => [...prev, ...newMediaFiles]);
   };
 
@@ -228,3 +262,5 @@ export function Dashboard() {
     </SidebarProvider>
   );
 }
+
+    

@@ -52,23 +52,32 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
     const video = videoRef.current;
     if (video) {
       const updateProgress = () => {
-        if (video.duration > 0) {
+        if (!video.seeking) {
           setProgress(video.currentTime / video.duration);
         }
       };
       const setVideoDuration = () => {
         setDuration(video.duration);
       };
+
+      const handlePlay = () => setIsPlaying(true);
+      const handlePause = () => setIsPlaying(false);
+
       video.addEventListener("timeupdate", updateProgress);
       video.addEventListener("loadedmetadata", setVideoDuration);
+      video.addEventListener("play", handlePlay);
+      video.addEventListener("pause", handlePause);
+      
       video.play().catch(() => setIsPlaying(false)); // Autoplay might be blocked
 
       return () => {
         video.removeEventListener("timeupdate", updateProgress);
         video.removeEventListener("loadedmetadata", setVideoDuration);
+        video.removeEventListener("play", handlePlay);
+        video.removeEventListener("pause", handlePause);
       };
     }
-  }, []);
+  }, [media.url]);
 
   const hideControls = React.useCallback(() => {
     if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
@@ -97,10 +106,8 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
     if (!video) return;
     if (video.paused) {
       video.play();
-      setIsPlaying(true);
     } else {
       video.pause();
-      setIsPlaying(false);
     }
   }, []);
 
@@ -117,9 +124,9 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
 
   const handleProgressChange = (value: number[]) => {
     const newProgress = value[0];
+    setProgress(newProgress);
     if (videoRef.current && duration > 0) {
       videoRef.current.currentTime = newProgress * duration;
-      setProgress(newProgress);
     }
   };
   
@@ -141,10 +148,22 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
     visible: { scale: 1, opacity: 1, transition: { type: "spring", damping: 25, stiffness: 120 } },
     exit: { scale: 0.8, opacity: 0, transition: { duration: 0.15 } },
   };
+  
+  const formatTime = (timeInSeconds: number) => {
+    if (isNaN(timeInSeconds) || timeInSeconds === 0) return "00:00";
+    const date = new Date(timeInSeconds * 1000);
+    const hh = date.getUTCHours();
+    const mm = date.getUTCMinutes();
+    const ss = date.getUTCSeconds().toString().padStart(2, "0");
+    if (hh) {
+      return `${hh}:${mm.toString().padStart(2, "0")}:${ss}`;
+    }
+    return `${mm}:${ss}`;
+  };
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-0 border-0 max-w-none w-full h-full">
+      <DialogContent className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-0 border-0 max-w-none w-screen h-screen">
         <>
           <DialogTitle asChild>
             <VisuallyHidden>{media.title}</VisuallyHidden>
@@ -169,6 +188,7 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
               src={media.url}
               className="w-full h-full"
               onClick={togglePlay}
+              onDoubleClick={toggleFullscreen}
             />
             <motion.div
               animate={{ opacity: showControls ? 1 : 0 }}
@@ -210,7 +230,7 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
                           onValueChange={handleVolumeChange}
                         />
                       </div>
-                      <span className="text-xs font-mono">{new Date(progress * duration * 1000).toISOString().substr(14, 5)} / {new Date(duration * 1000).toISOString().substr(14, 5)}</span>
+                      <span className="text-xs font-mono">{formatTime(progress * duration)} / {formatTime(duration)}</span>
                     </div>
                     <div className="flex items-center gap-2">
                       <MarkClipPopover 
@@ -304,3 +324,5 @@ function MarkClipPopover({ mediaId, currentTime, onMarkClip, toast }: {mediaId: 
         </Popover>
     )
 }
+
+    
