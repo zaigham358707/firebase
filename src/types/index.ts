@@ -88,4 +88,11 @@ export interface GridStatePreset {
     gridType: '1x1' | '2x1' | '1x2' | '2x2' | '3x2' | '3x3' | "4x3" | "4x4";
     gridState: VideoCellState[];
 }
+
+export interface UploadTask {
+    id: string;
+    name: string;
+    progress: number;
+    status: 'starting' | 'analyzing' | 'processing thumbnail' | 'complete' | 'error';
+}
     

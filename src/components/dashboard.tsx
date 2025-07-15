@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
-import type { MediaFile, Category, FavPart, AppSettings, View } from "@/types";
+import type { MediaFile, Category, FavPart, AppSettings, View, UploadTask } from "@/types";
 
 import { MediaGrid } from "./media-grid";
 import { FavPartsList } from "./fav-parts-list";
@@ -32,30 +32,57 @@ import { CategorySuggestion } from "./category-suggestion";
 import { SettingsDialog } from "./settings-dialog";
 import { GridSettingsPopover } from "./grid-settings-popover";
 import { GridPlayer } from "./grid-player";
+import { UploadProgress } from "./upload-progress";
 
-async function generateVideoThumbnail(file: File): Promise<{ thumbnailUrl: string, resolution: string, duration: number }> {
-    return new Promise((resolve) => {
+async function generateVideoThumbnail(
+  file: File,
+  onProgress: (progress: number) => void
+): Promise<{ thumbnailUrl: string; resolution: string; duration: number }> {
+    return new Promise((resolve, reject) => {
         const video = document.createElement('video');
         video.preload = 'metadata';
         video.src = URL.createObjectURL(file);
-        
+
+        let thumbnailCaptured = false;
+
         video.onloadeddata = () => {
-            // Set a slight delay for seeking to ensure metadata is fully loaded.
+            onProgress(30);
             setTimeout(() => {
-                video.currentTime = Math.min(1, video.duration / 2);
+                if (!thumbnailCaptured) {
+                    video.currentTime = Math.min(1, video.duration / 2);
+                }
             }, 200);
         };
 
         video.onseeked = () => {
+            if (thumbnailCaptured) return;
+            thumbnailCaptured = true;
+            onProgress(70);
+            
             const canvas = document.createElement('canvas');
+            const resolution = `${video.videoWidth}x${video.videoHeight}`;
+
+            // If video has no dimensions, it's likely an audio file or corrupt.
+            if (video.videoWidth === 0 || video.videoHeight === 0) {
+                 resolve({ 
+                    thumbnailUrl: 'https://placehold.co/600x400.png',
+                    resolution: 'N/A',
+                    duration: video.duration || 0
+                 });
+                 URL.revokeObjectURL(video.src);
+                 return;
+            }
+
             canvas.width = video.videoWidth;
             canvas.height = video.videoHeight;
             const ctx = canvas.getContext('2d');
+            
             if (ctx) {
                 ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                onProgress(90);
                 resolve({
                     thumbnailUrl: canvas.toDataURL('image/jpeg'),
-                    resolution: `${video.videoWidth}x${video.videoHeight}`,
+                    resolution,
                     duration: video.duration
                 });
             } else {
@@ -66,18 +93,17 @@ async function generateVideoThumbnail(file: File): Promise<{ thumbnailUrl: strin
                  });
             }
             URL.revokeObjectURL(video.src);
+            onProgress(100);
         };
 
-        video.onerror = () => {
-            resolve({ 
-                thumbnailUrl: 'https://placehold.co/600x400.png',
-                resolution: 'N/A',
-                duration: 0
-             });
+        video.onerror = (e) => {
+            console.error("Video processing error:", e);
+            reject(new Error("Error processing video file."));
             URL.revokeObjectURL(video.src);
         };
     });
 }
+
 
 const defaultSettings: AppSettings = {
     theme: 'dark',
@@ -108,6 +134,7 @@ export function Dashboard() {
   const [mediaForSuggestion, setMediaForSuggestion] = React.useState<MediaFile | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = React.useState(false);
   const [settings, setSettings] = React.useState<AppSettings>(defaultSettings);
+  const [uploadTasks, setUploadTasks] = React.useState<UploadTask[]>([]);
   const [isUploading, setIsUploading] = React.useState(false);
 
 
@@ -139,72 +166,104 @@ export function Dashboard() {
     const files = event.target.files;
     if (!files || files.length === 0) return;
     await processFiles(Array.from(files));
+     if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+    }
   };
   
   const processFiles = async (files: File[]) => {
     if (files.length === 0) return;
     setIsUploading(true);
+    
+    const initialTasks: UploadTask[] = files.map(file => ({
+      id: `upload-${file.name}-${Date.now()}`,
+      name: file.name,
+      progress: 0,
+      status: 'starting'
+    }));
 
-    try {
-        const newMediaFilesPromises = files.map(async (file) => {
-            let fileType: MediaFile['type'] = 'document';
-            let thumbnailUrl = 'https://placehold.co/400x400.png';
-            let resolution;
-            let duration;
+    setUploadTasks(prev => [...initialTasks, ...prev]);
 
-            if (file.type.startsWith('video')) {
-                fileType = 'video';
-                const videoData = await generateVideoThumbnail(file);
-                thumbnailUrl = videoData.thumbnailUrl;
-                resolution = videoData.resolution;
-                duration = videoData.duration;
-            } else if (file.type.startsWith('audio')) {
-                fileType = 'audio';
-            } else if (file.type.startsWith('image')) {
-                fileType = 'image';
-                thumbnailUrl = URL.createObjectURL(file);
-            } else if (file.name.match(/\.(zip|rar|7z|tar)$/i)) {
-                fileType = 'archive';
-            }
+    const processedFiles = await Promise.all(initialTasks.map(async (task) => {
+      const file = files.find(f => f.name === task.name);
+      if (!file) return null;
 
-            const newMedia: MediaFile = {
-                id: `local-${Date.now()}-${file.name}`,
-                type: fileType,
-                title: file.name,
-                url: URL.createObjectURL(file),
-                thumbnailUrl: thumbnailUrl,
-                category: 'Uncategorized',
-                tags: ['new', 'local'],
-                isFavorite: false,
-                metadata: {
-                  size: file.size,
-                  createdAt: new Date().toISOString(),
-                  resolution,
-                  duration
-                },
-            };
-            return newMedia;
-        });
+      try {
+        const updateProgress = (progress: number, status?: string) => {
+          setUploadTasks(prev => prev.map(t => t.id === task.id ? { ...t, progress, status: status || t.status } : t));
+        };
+        
+        updateProgress(5, 'analyzing');
 
-        const newMediaFiles = await Promise.all(newMediaFilesPromises);
-        setMediaFiles(prev => [...newMediaFiles, ...prev]);
-        toast({
-            title: `${newMediaFiles.length} file(s) added successfully!`,
-            description: "They are now available in your library.",
-        });
-    } catch (error) {
-        console.error("File upload failed:", error);
+        let fileType: MediaFile['type'] = 'document';
+        let thumbnailUrl = 'https://placehold.co/400x400.png';
+        let resolution;
+        let duration;
+
+        if (file.type.startsWith('video')) {
+            fileType = 'video';
+            updateProgress(10, 'processing thumbnail');
+            const videoData = await generateVideoThumbnail(file, (p) => updateProgress(10 + (p * 0.8)));
+            thumbnailUrl = videoData.thumbnailUrl;
+            resolution = videoData.resolution;
+            duration = videoData.duration;
+        } else if (file.type.startsWith('audio')) {
+            fileType = 'audio';
+            updateProgress(100, 'complete');
+        } else if (file.type.startsWith('image')) {
+            fileType = 'image';
+            thumbnailUrl = URL.createObjectURL(file);
+            updateProgress(100, 'complete');
+        } else if (file.name.match(/\.(zip|rar|7z|tar)$/i)) {
+            fileType = 'archive';
+            updateProgress(100, 'complete');
+        } else {
+             updateProgress(100, 'complete');
+        }
+        
+        const newMedia: MediaFile = {
+            id: `local-${Date.now()}-${file.name}`,
+            type: fileType,
+            title: file.name,
+            url: URL.createObjectURL(file),
+            thumbnailUrl: thumbnailUrl,
+            category: 'Uncategorized',
+            tags: ['new', 'local'],
+            isFavorite: false,
+            metadata: {
+              size: file.size,
+              createdAt: new Date().toISOString(),
+              resolution,
+              duration
+            },
+        };
+        updateProgress(100, 'complete');
+        return newMedia;
+      } catch (error) {
+        console.error("File processing failed:", error);
+        setUploadTasks(prev => prev.map(t => t.id === task.id ? { ...t, progress: 100, status: 'error' } : t));
+        return null;
+      }
+    }));
+    
+    const successfulFiles = processedFiles.filter((f): f is MediaFile => f !== null);
+    if(successfulFiles.length > 0) {
+      setMediaFiles(prev => [...successfulFiles, ...prev]);
+      toast({
+          title: `${successfulFiles.length} file(s) added successfully!`,
+          description: "They are now available in your library.",
+      });
+    }
+
+    if (successfulFiles.length !== files.length) {
         toast({
             variant: 'destructive',
-            title: 'Upload Failed',
-            description: 'There was an error processing your files.',
+            title: 'Upload Issue',
+            description: `${files.length - successfulFiles.length} file(s) failed to process.`,
         });
-    } finally {
-        setIsUploading(false);
-        if (fileInputRef.current) {
-            fileInputRef.current.value = "";
-        }
     }
+    
+    setIsUploading(false);
   }
 
   const handleToggleFavorite = (id: string) => {
@@ -469,6 +528,9 @@ export function Dashboard() {
         settings={settings}
         setSettings={setSettings}
       />
+      
+      <UploadProgress tasks={uploadTasks} onClearCompleted={() => setUploadTasks(tasks => tasks.filter(t => t.status !== 'complete' && t.status !== 'error'))}/>
+
     </SidebarProvider>
   );
 }
