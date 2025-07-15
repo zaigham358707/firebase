@@ -3,12 +3,13 @@
 import * as React from "react";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import type { MediaFile } from "@/types";
 import { ZoomIn, ZoomOut, RotateCw, Info, X } from "lucide-react";
 import { format } from "date-fns";
+import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 
 interface ImageViewerProps {
   media: MediaFile;
@@ -23,6 +24,9 @@ export function ImageViewer({ media, onClose }: ImageViewerProps) {
   return (
     <Dialog open={true} onOpenChange={onClose}>
       <DialogContent className="p-0 border-0 max-w-6xl w-full h-[90vh] bg-background flex overflow-hidden">
+        <DialogTitle asChild>
+          <VisuallyHidden>{media.title}</VisuallyHidden>
+        </DialogTitle>
         <div className="flex-1 relative flex items-center justify-center bg-muted/20 overflow-hidden">
             <motion.div 
                 className="relative"
@@ -37,7 +41,7 @@ export function ImageViewer({ media, onClose }: ImageViewerProps) {
                     alt={media.title}
                     width={1920}
                     height={1080}
-                    objectFit="contain"
+                    style={{objectFit:"contain"}}
                     className="max-w-full max-h-full"
                     data-ai-hint="media photo"
                 />

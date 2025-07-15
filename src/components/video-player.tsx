@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   Dialog,
   DialogContent,
+  DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
@@ -27,6 +28,7 @@ import {
   Scissors,
   X,
 } from "lucide-react";
+import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 
 interface VideoPlayerProps {
   media: MediaFile;
@@ -123,6 +125,9 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
   return (
     <Dialog open={true} onOpenChange={onClose}>
       <DialogContent className="p-0 border-0 max-w-4xl bg-black/80 backdrop-blur-md" id="video-player-container">
+        <DialogTitle asChild>
+            <VisuallyHidden>{media.title}</VisuallyHidden>
+        </DialogTitle>
         <div 
           className="relative aspect-video w-full group"
           onMouseMove={() => {
