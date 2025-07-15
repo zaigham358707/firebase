@@ -21,7 +21,8 @@ import {
   Calendar,
   Scaling,
   Clapperboard,
-  HardDrive
+  HardDrive,
+  Folder
 } from "lucide-react";
 import { Button } from "./ui/button";
 
@@ -33,6 +34,19 @@ interface MediaCardProps {
   onToggleFavorite: (id: string) => void;
   onSuggestCategory: (media: MediaFile) => void;
 }
+
+const getResolutionTier = (resolution?: string) => {
+    if (!resolution) return { tier: 'N/A', class: '' };
+    const height = parseInt(resolution.split('x')[1]);
+    if (height <= 144) return { tier: '144p', class: 'bg-red-900/70 border-red-700/70 text-red-200' };
+    if (height <= 360) return { tier: '360p', class: 'bg-yellow-900/70 border-yellow-700/70 text-yellow-200' };
+    if (height <= 480) return { tier: '480p', class: 'bg-yellow-800/70 border-yellow-600/70 text-yellow-100' };
+    if (height <= 720) return { tier: '720p', class: 'bg-orange-700/80 border-orange-500/80 text-orange-100' };
+    if (height <= 1080) return { tier: '1080p', class: 'bg-green-700/70 border-green-500/70 text-green-100' };
+    if (height <= 1440) return { tier: '2K', class: 'bg-green-600/80 border-green-400/80 text-green-50' };
+    if (height <= 2160) return { tier: '4K', class: 'bg-purple-800/80 border-purple-600/80 text-purple-100' };
+    return { tier: '8K+', class: 'bg-pink-700/80 border-pink-500/80 text-pink-100' };
+};
 
 export function MediaCard({
   media,
@@ -50,7 +64,7 @@ export function MediaCard({
   }
 
   const imageSrc = media.thumbnailUrl || 'https://placehold.co/600x400.png';
-  const isBlobUrl = imageSrc.startsWith('blob:');
+  const isBlobUrl = imageSrc.startsWith('blob:') || imageSrc.startsWith('data:');
   const isPlaceholder = imageSrc.includes('placehold.co');
 
   const cardStyleClasses = {
@@ -79,6 +93,8 @@ export function MediaCard({
         </div>
     )
   }
+
+  const resolutionInfo = getResolutionTier(media.metadata.resolution);
 
   return (
     <Card
@@ -131,13 +147,18 @@ export function MediaCard({
               </Badge>
           </div>
           
-          {settings.showDuration && media.metadata.duration && (
-             <div className="absolute bottom-2 right-2" data-no-select="true">
-              <Badge variant="secondary" className="bg-black/50 text-white border-none text-xs font-mono">
-                {new Date(media.metadata.duration * 1000).toISOString().substr(14, 5)}
-              </Badge>
-            </div>
-          )}
+           <div className="absolute bottom-2 left-2 space-x-2" data-no-select="true">
+             {settings.showDuration && media.metadata.duration && (
+                <Badge variant="secondary" className="bg-black/50 text-white border-none text-xs font-mono">
+                  {new Date(media.metadata.duration * 1000).toISOString().substr(14, 5)}
+                </Badge>
+             )}
+             {settings.showResolution && media.metadata.resolution && (
+                <Badge variant="secondary" className={cn("border-none text-xs font-mono", resolutionInfo.class)}>
+                    {resolutionInfo.tier}
+                </Badge>
+             )}
+           </div>
           
           <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity" data-no-select>
               <Button size="icon" className="rounded-full w-14 h-14 bg-white/20 backdrop-blur-sm text-white hover:bg-white/30" onClick={(e) => {e.stopPropagation(); onSelectMedia(media)}}>
@@ -184,5 +205,3 @@ export function MediaCard({
     </Card>
   );
 }
-
-    

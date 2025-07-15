@@ -38,26 +38,43 @@ import { GridSettingsPopover } from "./grid-settings-popover";
 type View = "dashboard" | "favorites" | "fav-parts" | Category | 'search';
 type FilterType = "all" | "video" | "image" | "audio" | "document" | "archive";
 
-async function generateVideoThumbnail(file: File): Promise<string> {
+async function generateVideoThumbnail(file: File): Promise<{ thumbnailUrl: string, resolution: string, duration: number }> {
     return new Promise((resolve) => {
         const video = document.createElement('video');
         video.src = URL.createObjectURL(file);
-        video.currentTime = 1;
+        
         video.onloadeddata = () => {
+            video.currentTime = 1;
+        };
+
+        video.onseeked = () => {
             const canvas = document.createElement('canvas');
             canvas.width = video.videoWidth;
             canvas.height = video.videoHeight;
             const ctx = canvas.getContext('2d');
             if (ctx) {
                 ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-                resolve(canvas.toDataURL('image/jpeg'));
+                resolve({
+                    thumbnailUrl: canvas.toDataURL('image/jpeg'),
+                    resolution: `${video.videoWidth}x${video.videoHeight}`,
+                    duration: video.duration
+                });
             } else {
-                resolve('https://placehold.co/600x400.png');
+                resolve({ 
+                    thumbnailUrl: 'https://placehold.co/600x400.png',
+                    resolution: 'N/A',
+                    duration: video.duration || 0
+                 });
             }
             URL.revokeObjectURL(video.src);
         };
+
         video.onerror = () => {
-            resolve('https://placehold.co/600x400.png');
+            resolve({ 
+                thumbnailUrl: 'https://placehold.co/600x400.png',
+                resolution: 'N/A',
+                duration: 0
+             });
             URL.revokeObjectURL(video.src);
         };
     });
@@ -69,7 +86,7 @@ const defaultSettings: AppSettings = {
     showTags: true,
     showSize: true,
     showDate: true,
-    showResolution: false,
+    showResolution: true,
     showDuration: true,
     showCategory: false,
     showFavoriteIcon: true,
@@ -124,10 +141,15 @@ export function Dashboard() {
     const newMediaFilesPromises = Array.from(files).map(async (file) => {
         let fileType: MediaFile['type'] = 'image';
         let thumbnailUrl = 'https://placehold.co/600x400.png';
+        let resolution;
+        let duration;
 
         if (file.type.startsWith('video')) {
             fileType = 'video';
-            thumbnailUrl = await generateVideoThumbnail(file);
+            const videoData = await generateVideoThumbnail(file);
+            thumbnailUrl = videoData.thumbnailUrl;
+            resolution = videoData.resolution;
+            duration = videoData.duration;
         } else if (file.type.startsWith('audio')) {
             fileType = 'audio';
             // audio files don't have visual thumbnails, keep placeholder
@@ -138,7 +160,6 @@ export function Dashboard() {
              // For other file types like documents/archives
             fileType = 'document';
         }
-
 
         const newMedia: MediaFile = {
             id: `local-${Date.now()}-${file.name}`,
@@ -152,6 +173,8 @@ export function Dashboard() {
             metadata: {
               size: file.size,
               createdAt: new Date().toISOString(),
+              resolution,
+              duration
             },
         };
         return newMedia;
