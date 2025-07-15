@@ -2,18 +2,13 @@
 "use client";
 
 import * as React from "react";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import type { MediaFile, VideoCellState } from "@/types";
+import type { MediaFile, VideoCellState, Snapshot } from "@/types";
 import { SelectMediaDialog } from "./select-media-dialog";
 import { VideoCell } from "./video-cell";
 import { GridPlayerControls } from "./grid-player-controls";
+import { SnapshotGallery } from "./snapshot-gallery";
+import { useToast } from "@/hooks/use-toast";
 
 export type GridType = "1x1" | "2x1" | "1x2" | "2x2" | "3x2" | "3x3";
 
@@ -57,15 +52,17 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
   const [isMasterPlaying, setIsMasterPlaying] = React.useState(false);
   const [masterVolume, setMasterVolume] = React.useState(1);
   const [isGlobalMuted, setIsGlobalMuted] = React.useState(false);
+  
+  const [snapshots, setSnapshots] = React.useState<Snapshot[]>([]);
+  const [isGalleryOpen, setIsGalleryOpen] = React.useState(false);
 
   const videoRefs = React.useRef<(HTMLVideoElement | null)[]>([]);
-  const animationFrameRef = React.useRef<number>();
+  const { toast } = useToast();
 
   const updateGridState = (index: number, updates: Partial<VideoCellState>) => {
     setGridState(prev => {
         const newState = [...prev];
         if (newState[index]) {
-            // Handle nested transform object
             if (updates.transform) {
                 newState[index].transform = { ...newState[index].transform, ...updates.transform };
                 delete updates.transform;
@@ -110,7 +107,6 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
     setIsMasterPlaying(play);
     gridState.forEach((cell, index) => {
         if (cell.media) {
-            // In single mode, only affect the active video
             if (activeVideoSlot !== null && activeVideoSlot !== index) {
               return;
             }
@@ -119,22 +115,28 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
     });
   };
 
-  // Effect for single mode (activeVideoSlot)
   React.useEffect(() => {
     gridState.forEach((cell, index) => {
       if (!cell.media) return;
       if (activeVideoSlot !== null) {
-        // If there's an active slot, pause all non-active videos
         if (index !== activeVideoSlot && cell.isPlaying) {
           updateGridState(index, { isPlaying: false });
         }
       }
     });
-    // When exiting single mode, master play state dictates if they resume
     if (activeVideoSlot === null) {
       handleMasterPlayPause(isMasterPlaying);
     }
-  }, [activeVideoSlot, isMasterPlaying]);
+  }, [activeVideoSlot]);
+
+  React.useEffect(() => {
+    const anyVideoPlaying = activeVideoSlot !== null 
+        ? gridState[activeVideoSlot]?.isPlaying 
+        : gridState.some(cell => cell.isPlaying);
+    if (isMasterPlaying !== anyVideoPlaying) {
+      setIsMasterPlaying(!!anyVideoPlaying);
+    }
+  }, [gridState, activeVideoSlot, isMasterPlaying]);
   
   const handleSyncAll = () => {
     videoRefs.current.forEach(video => {
@@ -167,7 +169,6 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
   }, [gridState]);
 
   const masterProgress = React.useMemo(() => {
-    // Use the progress of the active video if one exists, otherwise the first playing one.
     const activeCell = activeVideoSlot !== null ? gridState[activeVideoSlot] : null;
     if (activeCell) return activeCell.progress;
     
@@ -178,14 +179,6 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
   const { rows, cols } = gridLayouts[gridType];
   const gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
   const gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
-
-  React.useEffect(() => {
-      // If any video is playing, master should be considered playing.
-      const anyVideoPlaying = gridState.some(cell => cell.isPlaying);
-      if (isMasterPlaying !== anyVideoPlaying) {
-        setIsMasterPlaying(anyVideoPlaying);
-      }
-  }, [gridState]);
 
    const toggleFullscreen = () => {
     const elem = playerRef.current;
@@ -208,14 +201,12 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
     return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
   }, []);
 
-  // Keyboard shortcuts
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Ignore shortcuts if an input field or the player itself is focused (to allow cell-specific shortcuts)
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || (e.target as HTMLElement).closest('[tabindex="0"]')) return;
       
       switch(e.key.toLowerCase()) {
-        case ' ': // Spacebar
+        case ' ':
           e.preventDefault();
           handleMasterPlayPause(!isMasterPlaying);
           break;
@@ -240,7 +231,6 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
             break;
       }
 
-      // Number keys 1-9 for focusing video
       const keyNumber = parseInt(e.key);
       if (!isNaN(keyNumber) && keyNumber > 0 && keyNumber <= gridState.length) {
           const index = keyNumber - 1;
@@ -253,6 +243,26 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isMasterPlaying, masterProgress, maxDuration, gridState]);
+
+  const handleSnapshot = (index: number) => {
+    const video = videoRefs.current[index];
+    const media = gridState[index].media;
+    if (!video || !media) return;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/png');
+      setSnapshots(prev => [...prev, { id: `snap-${Date.now()}`, dataUrl, title: media.title, timestamp: video.currentTime }]);
+      toast({
+        title: "Snapshot Captured!",
+        description: `${media.title} at ${new Date(video.currentTime * 1000).toISOString().substr(14, 5)}`,
+      })
+    }
+  }
 
 
   return (
@@ -277,6 +287,7 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
                     activeVideoSlot={activeVideoSlot}
                     setActiveVideoSlot={setActiveVideoSlot}
                     handleSyncAllToTime={handleSyncAllToTime}
+                    onSnapshot={handleSnapshot}
                 />
             ))}
         </div>
@@ -297,6 +308,8 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
             setMasterVolume={setMasterVolume}
             toggleFullscreen={toggleFullscreen}
             isFullscreen={isFullscreen}
+            snapshotCount={snapshots.length}
+            onOpenGallery={() => setIsGalleryOpen(true)}
         />
 
         <SelectMediaDialog
@@ -304,6 +317,13 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
             onClose={() => setIsDialogOpen(false)}
             mediaFiles={mediaFiles}
             onSelectMedia={handleSelectMedia}
+        />
+
+        <SnapshotGallery
+            isOpen={isGalleryOpen}
+            onClose={() => setIsGalleryOpen(false)}
+            snapshots={snapshots}
+            setSnapshots={setSnapshots}
         />
     </div>
     </TooltipProvider>

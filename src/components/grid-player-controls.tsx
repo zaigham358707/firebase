@@ -10,11 +10,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { Grid, X, RotateCcw, Play, Pause, Volume2, Volume1, VolumeX, Maximize, Minimize } from "lucide-react";
+import { Grid, X, RotateCcw, Play, Pause, Volume2, Volume1, VolumeX, Maximize, Minimize, Camera } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
 import { Tooltip, TooltipTrigger, TooltipContent } from "./ui/tooltip";
 import type { GridType } from "./grid-player";
 import { gridLayouts } from "./grid-player";
+import { Badge } from "./ui/badge";
 
 interface GridPlayerControlsProps {
     gridType: GridType;
@@ -32,6 +33,8 @@ interface GridPlayerControlsProps {
     setMasterVolume: (volume: number) => void;
     toggleFullscreen: () => void;
     isFullscreen: boolean;
+    snapshotCount: number;
+    onOpenGallery: () => void;
 }
 
 const formatTime = (timeInSeconds: number) => {
@@ -57,7 +60,9 @@ export function GridPlayerControls({
     masterVolume,
     setMasterVolume,
     toggleFullscreen,
-    isFullscreen
+    isFullscreen,
+    snapshotCount,
+    onOpenGallery
 }: GridPlayerControlsProps) {
   return (
     <div className="flex-shrink-0 flex flex-col gap-2 p-3 mt-auto bg-card border-t">
@@ -99,6 +104,12 @@ export function GridPlayerControls({
                 </Button>
             </div>
             <div className="flex items-center gap-2 w-48 justify-end">
+                <Tooltip><TooltipTrigger asChild>
+                  <Button onClick={onOpenGallery} variant="ghost" size="icon" className="relative">
+                      <Camera className="h-5 w-5"/>
+                      {snapshotCount > 0 && <Badge variant="destructive" className="absolute -top-1 -right-1 h-4 w-4 justify-center p-0">{snapshotCount}</Badge>}
+                  </Button>
+                </TooltipTrigger><TooltipContent><p>View Snapshots</p></TooltipContent></Tooltip>
                 <Button onClick={() => setIsGlobalMuted(!isGlobalMuted)} variant="ghost" size="icon">
                     {isGlobalMuted ? <VolumeX /> : masterVolume === 0 ? <VolumeX /> : masterVolume < 0.5 ? <Volume1 /> : <Volume2 />}
                 </Button>

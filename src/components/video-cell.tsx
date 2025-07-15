@@ -22,6 +22,7 @@ interface VideoCellProps {
   activeVideoSlot: number | null;
   setActiveVideoSlot: (index: number | null) => void;
   handleSyncAllToTime: (time: number) => void;
+  onSnapshot: (index: number) => void;
 }
 
 const formatTime = (timeInSeconds: number) => {
@@ -45,6 +46,7 @@ export function VideoCell({
   activeVideoSlot,
   setActiveVideoSlot,
   handleSyncAllToTime,
+  onSnapshot
 }: VideoCellProps) {
   const { media, isPlaying, transform, aspectRatio, progress, duration, startTime } = cellState;
   const [isHovered, setIsHovered] = React.useState(false);
@@ -195,12 +197,12 @@ export function VideoCell({
             </Button>
           </div>
 
-          <div className={cn("absolute inset-0 flex items-center justify-center transition-opacity", isHovered ? "opacity-100" : "opacity-0")} onClick={toggleIndividualPlay}>
-             {!isPlaying && <div className="p-2.5 rounded-full bg-black/40 backdrop-blur-sm"><Play className="h-8 w-8 text-white fill-white" /></div>}
+          <div className={cn("absolute inset-0 flex items-center justify-center transition-opacity", isHovered && !isPlaying ? "opacity-100" : "opacity-0")} onClick={toggleIndividualPlay}>
+             <div className="p-2.5 rounded-full bg-black/40 backdrop-blur-sm"><Play className="h-8 w-8 text-white fill-white" /></div>
           </div>
 
-          <div className="absolute bottom-1 left-2 pointer-events-none">
-            <p className="text-xs text-white font-medium drop-shadow-md">{media.title}</p>
+          <div className="absolute top-1 left-2 pointer-events-none">
+            <p className="text-xs text-white font-medium drop-shadow-md bg-black/40 px-1.5 py-0.5 rounded-sm">{media.title}</p>
           </div>
           
           <div 
@@ -220,7 +222,7 @@ export function VideoCell({
                     <Button variant="ghost" size="icon" className="h-7 w-7 text-white hover:bg-white/20 hover:text-white" onClick={toggleIndividualPlay}>
                         {isPlaying ? <Pause className="h-4 w-4 fill-white"/> : <Play className="h-4 w-4 fill-white"/>}
                     </Button>
-                    <span className="text-xs font-mono text-white bg-black/40 px-1.5 py-0.5 rounded-sm">{formatTime(progress)}</span>
+                    <span className="text-xs font-mono text-white bg-black/40 px-1.5 py-0.5 rounded-sm">{formatTime(progress)} / {formatTime(duration)}</span>
                 </div>
                 <div className="flex items-center gap-1">
                     <Button variant="ghost" size="icon" className="h-7 w-7 text-white hover:bg-white/20 hover:text-white" title="Set this time as start point (S)" onClick={handleSetStartTime}>
@@ -238,6 +240,7 @@ export function VideoCell({
                         updateGridState={updateGridState}
                         soloAudioSlot={soloAudioSlot}
                         setSoloAudioSlot={setSoloAudioSlot}
+                        onSnapshot={() => onSnapshot(index)}
                     />
                 </div>
             </div>

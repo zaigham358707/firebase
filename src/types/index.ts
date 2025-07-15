@@ -70,4 +70,11 @@ export interface VideoCellState {
   };
   aspectRatio: 'contain' | 'cover' | 'fill';
 }
+
+export interface Snapshot {
+    id: string;
+    dataUrl: string;
+    title: string;
+    timestamp: number;
+}
     

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Settings, Repeat, RotateCw, FlipHorizontal, Clock } from "lucide-react";
+import { Settings, Repeat, RotateCw, FlipHorizontal, Clock, Camera } from "lucide-react";
 import type { VideoCellState } from "@/types";
 import { RadioGroup, RadioGroupItem } from "./ui/radio-group";
 import { Separator } from "./ui/separator";
@@ -18,6 +18,7 @@ interface VideoCellPopoverProps {
   updateGridState: (index: number, updates: Partial<VideoCellState>) => void;
   soloAudioSlot: number | null;
   setSoloAudioSlot: (index: number | null) => void;
+  onSnapshot: () => void;
 }
 
 export function VideoCellPopover({
@@ -26,6 +27,7 @@ export function VideoCellPopover({
   updateGridState,
   soloAudioSlot,
   setSoloAudioSlot,
+  onSnapshot,
 }: VideoCellPopoverProps) {
   const { isLooping, aspectRatio, transform, playbackRate } = cellState;
   
@@ -113,6 +115,11 @@ export function VideoCellPopover({
                 </Label>
               </RadioGroup>
             </div>
+            <Separator />
+            <Button variant="outline" onClick={onSnapshot}>
+              <Camera className="w-4 h-4 mr-2" />
+              Take Snapshot
+            </Button>
           </div>
         </div>
       </PopoverContent>
