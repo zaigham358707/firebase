@@ -10,13 +10,6 @@ import {
   SidebarInset,
 } from "@/components/ui/sidebar";
 import { MediaVerseSidebar } from "@/components/sidebar";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
@@ -40,6 +33,7 @@ import { VideoPlayer } from "./video-player";
 import { ImageViewer } from "./image-viewer";
 import { CategorySuggestion } from "./category-suggestion";
 import { SettingsDialog } from "./settings-dialog";
+import { GridSettingsPopover } from "./grid-settings-popover";
 
 type View = "dashboard" | "favorites" | "fav-parts" | Category | 'search';
 type FilterType = "all" | "video" | "image" | "audio" | "document" | "archive";
@@ -285,10 +279,13 @@ export function Dashboard() {
                 multiple
                 accept="video/*,image/*,audio/*,application/pdf,application/zip"
             />
+            
+            <GridSettingsPopover settings={settings} setSettings={setSettings}>
+                <Button variant="ghost" size="icon"><SlidersHorizontal /></Button>
+            </GridSettingsPopover>
 
             <Button variant="ghost" size="icon"><Bell /></Button>
             <Button variant="ghost" size="icon"><BarChart2 /></Button>
-            <Button variant="ghost" size="icon" onClick={() => setIsSettingsOpen(true)}><SlidersHorizontal /></Button>
             <Button variant="ghost" size="icon"><MoreVertical /></Button>
 
           </div>
@@ -353,5 +350,3 @@ export function Dashboard() {
     </SidebarProvider>
   );
 }
-
-    

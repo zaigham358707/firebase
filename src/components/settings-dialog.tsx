@@ -56,9 +56,8 @@ export function SettingsDialog({
           </DialogDescription>
         </DialogHeader>
         <Tabs defaultValue="appearance" className="flex-grow flex flex-col min-h-0">
-            <TabsList className="grid w-full grid-cols-4">
+            <TabsList className="grid w-full grid-cols-3">
                 <TabsTrigger value="appearance">Appearance</TabsTrigger>
-                <TabsTrigger value="grid">Grid Layout</TabsTrigger>
                 <TabsTrigger value="cards">Card Content</TabsTrigger>
                 <TabsTrigger value="advanced">Advanced</TabsTrigger>
             </TabsList>
@@ -97,73 +96,9 @@ export function SettingsDialog({
                         </SettingItem>
                     </SettingSection>
                 </TabsContent>
-                <TabsContent value="grid" className="space-y-6">
-                    <SettingSection title="Grid Layout">
-                        <SettingItem label="Media Card Size" description="How large should the media cards be?">
-                             <RadioGroup 
-                                value={settings.cardSize} 
-                                onValueChange={(value) => handleSettingChange('cardSize', value as 'small' | 'medium' | 'large' | 'extralarge')}
-                                className="flex gap-4"
-                            >
-                                <div className="flex items-center space-x-2"><RadioGroupItem value="small" id="size-small" /><Label htmlFor="size-small">Small</Label></div>
-                                <div className="flex items-center space-x-2"><RadioGroupItem value="medium" id="size-medium" /><Label htmlFor="size-medium">Medium</Label></div>
-                                <div className="flex items-center space-x-2"><RadioGroupItem value="large" id="size-large" /><Label htmlFor="size-large">Large</Label></div>
-                                <div className="flex items-center space-x-2"><RadioGroupItem value="extralarge" id="size-extralarge" /><Label htmlFor="size-extralarge">Extra Large</Label></div>
-                            </RadioGroup>
-                        </SettingItem>
-                         <SettingItem label="Default Sort Order" description="How files are sorted by default.">
-                            <Select value={settings.defaultSort} onValueChange={(value) => handleSettingChange('defaultSort', value)}>
-                                <SelectTrigger className="w-[280px]">
-                                    <SelectValue placeholder="Select sort order" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="createdAt-desc">Newest First</SelectItem>
-                                    <SelectItem value="createdAt-asc">Oldest First</SelectItem>
-                                    <SelectItem value="title-asc">Title (A-Z)</SelectItem>
-                                    <SelectItem value="title-desc">Title (Z-A)</SelectItem>
-                                    <SelectItem value="size-desc">Size (Largest First)</SelectItem>
-                                    <SelectItem value="size-asc">Size (Smallest First)</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </SettingItem>
-                    </SettingSection>
-                </TabsContent>
+                
                  <TabsContent value="cards" className="space-y-6">
-                    <SettingSection title="Card Display">
-                        <SettingItem label="Card Style" description="Visual style of the media cards.">
-                           <RadioGroup 
-                                value={settings.cardStyle} 
-                                onValueChange={(value) => handleSettingChange('cardStyle', value as 'default'|'flat'|'minimal')}
-                                className="flex gap-4"
-                            >
-                                <div className="flex items-center space-x-2"><RadioGroupItem value="default" id="style-default" /><Label htmlFor="style-default">Default</Label></div>
-                                <div className="flex items-center space-x-2"><RadioGroupItem value="flat" id="style-flat" /><Label htmlFor="style-flat">Flat</Label></div>
-                                <div className="flex items-center space-x-2"><RadioGroupItem value="minimal" id="style-minimal" /><Label htmlFor="style-minimal">Minimal</Label></div>
-                            </RadioGroup>
-                        </SettingItem>
-                         <SettingItem label="Hover Effect" description="Effect on mouse over.">
-                           <RadioGroup 
-                                value={settings.hoverEffect} 
-                                onValueChange={(value) => handleSettingChange('hoverEffect', value as 'glow'|'scale'|'none')}
-                                className="flex gap-4"
-                            >
-                                <div className="flex items-center space-x-2"><RadioGroupItem value="glow" id="hover-glow" /><Label htmlFor="hover-glow">Glow</Label></div>
-                                <div className="flex items-center space-x-2"><RadioGroupItem value="scale" id="hover-scale" /><Label htmlFor="hover-scale">Scale</Label></div>
-                                <div className="flex items-center space-x-2"><RadioGroupItem value="none" id="hover-none" /><Label htmlFor="hover-none">None</Label></div>
-                            </RadioGroup>
-                        </SettingItem>
-                        <SettingItem label="Thumbnail Fit" description="How thumbnails should fit their container.">
-                           <RadioGroup 
-                                value={settings.thumbnailFit} 
-                                onValueChange={(value) => handleSettingChange('thumbnailFit', value as 'cover'|'contain')}
-                                className="flex gap-4"
-                            >
-                                <div className="flex items-center space-x-2"><RadioGroupItem value="cover" id="fit-cover" /><Label htmlFor="fit-cover">Cover</Label></div>
-                                <div className="flex items-center space-x-2"><RadioGroupItem value="contain" id="fit-contain" /><Label htmlFor="fit-contain">Contain</Label></div>
-                            </RadioGroup>
-                        </SettingItem>
-                    </SettingSection>
-                     <SettingSection title="Displayed Information">
+                    <SettingSection title="Displayed Information">
                         <p className="text-sm text-muted-foreground col-span-2">Choose what metadata to show on cards.</p>
                         <div className="grid grid-cols-2 gap-x-8 gap-y-4">
                             <SwitchWithLabel checked={settings.showTags} onCheckedChange={(val) => handleSettingChange('showTags', val)}>Show Tags</SwitchWithLabel>
@@ -233,5 +168,3 @@ const SwitchWithLabel = ({checked, onCheckedChange, children}: {checked: boolean
         <Label htmlFor={children as string}>{children}</Label>
     </div>
 )
-
-    
