@@ -136,11 +136,6 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
     }
   };
 
-  const backdropVariants = {
-    hidden: { opacity: 0 },
-    visible: { opacity: 1 },
-  };
-
   const playerVariants = {
     hidden: { scale: 0.8, opacity: 0 },
     visible: { scale: 1, opacity: 1, transition: { type: "spring", damping: 25, stiffness: 120 } },
@@ -149,17 +144,17 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent asChild>
-        <motion.div
-          variants={backdropVariants}
-          initial="hidden"
-          animate="visible"
-          exit="hidden"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-0 border-0"
-        >
+      <DialogContent className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-0 border-0 max-w-none w-full h-full">
+        <>
+          <DialogTitle asChild>
+            <VisuallyHidden>{media.title}</VisuallyHidden>
+          </DialogTitle>
           <motion.div
             ref={playerRef}
             variants={playerVariants}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
             className="relative w-full max-w-4xl aspect-video group bg-black rounded-lg overflow-hidden shadow-2xl"
             onMouseMove={() => {
               setShowControls(true);
@@ -169,9 +164,6 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
               if (isPlaying) hideControls();
             }}
           >
-            <DialogTitle asChild>
-              <VisuallyHidden>{media.title}</VisuallyHidden>
-            </DialogTitle>
             <video
               ref={videoRef}
               src={media.url}
@@ -246,7 +238,7 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
               </div>
             </motion.div>
           </motion.div>
-        </motion.div>
+        </>
       </DialogContent>
     </Dialog>
   );
