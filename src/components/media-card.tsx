@@ -123,19 +123,6 @@ export function MediaCard({
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-70 group-hover:opacity-100" />
             
-          {settings.showFavoriteIcon && (
-            <div className="absolute top-2 right-2 flex gap-2" data-no-select="true">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={(e) => { e.stopPropagation(); onToggleFavorite(id); }}
-                className={cn("bg-black/50 hover:bg-black/70 text-white rounded-full h-7 w-7", isFavorite && "text-red-500")}
-              >
-                <Heart className={cn("h-4 w-4", isFavorite && "fill-current")} />
-              </Button>
-            </div>
-          )}
-          
           <div className="absolute top-2 left-2" data-no-select="true">
               <Badge variant="secondary" className="bg-black/50 text-white border-none text-xs">
                 {type === 'video' && <Video className="w-3 h-3 mr-1.5"/>}
@@ -169,9 +156,25 @@ export function MediaCard({
         </div>
       </div>
       <CardContent className="p-3 flex-grow flex flex-col">
-          <CardTitle className="text-sm font-medium leading-tight truncate">
-              {title}
-          </CardTitle>
+          <div className="flex justify-between items-start gap-2">
+            <CardTitle className="text-sm font-medium leading-tight truncate flex-grow">
+                {title}
+            </CardTitle>
+            {settings.showFavoriteIcon && (
+              <Button
+                variant="ghost"
+                size="icon"
+                data-no-select="true"
+                onClick={(e) => { e.stopPropagation(); onToggleFavorite(id); }}
+                className={cn(
+                    "h-6 w-6 flex-shrink-0 text-muted-foreground hover:text-red-500",
+                    isFavorite && "text-red-500"
+                )}
+              >
+                <Heart className={cn("h-4 w-4", isFavorite && "fill-current")} />
+              </Button>
+            )}
+          </div>
           <div className="flex-grow mt-1.5 space-y-1.5 text-xs text-muted-foreground">
             {settings.showCategory && category !== 'Uncategorized' && (
                 <div className="flex items-center gap-1.5">
