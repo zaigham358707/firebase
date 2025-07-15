@@ -48,6 +48,7 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
   const [isDialogOpen, setIsDialogOpen] = React.useState(false);
   const [activeSlot, setActiveSlot] = React.useState<number | null>(null);
   const [soloAudioSlot, setSoloAudioSlot] = React.useState<number | null>(null);
+  const [activeVideoSlot, setActiveVideoSlot] = React.useState<number | null>(null);
   
   const [isMasterPlaying, setIsMasterPlaying] = React.useState(false);
   const [masterVolume, setMasterVolume] = React.useState(1);
@@ -105,10 +106,31 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
     setIsMasterPlaying(play);
     gridState.forEach((cell, index) => {
         if (cell.media) {
+            // In single mode, only affect the active video
+            if (activeVideoSlot !== null && activeVideoSlot !== index) {
+              return;
+            }
             updateGridState(index, { isPlaying: play });
         }
     });
   };
+
+  // Effect for single mode (activeVideoSlot)
+  React.useEffect(() => {
+    gridState.forEach((cell, index) => {
+      if (!cell.media) return;
+      if (activeVideoSlot !== null) {
+        // If there's an active slot, pause all non-active videos
+        if (index !== activeVideoSlot && cell.isPlaying) {
+          updateGridState(index, { isPlaying: false });
+        }
+      }
+    });
+    // When exiting single mode, master play state dictates if they resume
+    if (activeVideoSlot === null) {
+      handleMasterPlayPause(isMasterPlaying);
+    }
+  }, [activeVideoSlot, isMasterPlaying]);
   
   const handleSyncAll = () => {
     videoRefs.current.forEach(video => {
@@ -119,6 +141,7 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
   const handleClearAll = () => {
      setGridState(Array(gridLayouts[gridType].count).fill(null).map(() => ({...initialCellState})));
      setSoloAudioSlot(null);
+     setActiveVideoSlot(null);
   };
 
   const handleMasterSeek = (value: number[]) => {
@@ -189,6 +212,8 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
                     setSoloAudioSlot={setSoloAudioSlot}
                     isGlobalMuted={isGlobalMuted}
                     masterVolume={masterVolume}
+                    activeVideoSlot={activeVideoSlot}
+                    setActiveVideoSlot={setActiveVideoSlot}
                 />
             ))}
         </div>
@@ -219,5 +244,3 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
     </TooltipProvider>
   );
 }
-
-    

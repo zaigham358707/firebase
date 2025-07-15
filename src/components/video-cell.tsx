@@ -3,7 +3,7 @@
 
 import * as React from "react";
 import { Button } from "@/components/ui/button";
-import { Layers, Pause, Play, Settings, X } from "lucide-react";
+import { Layers, Pause, Play, Focus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { MediaFile } from "@/types";
 import { VideoCellPopover } from "./video-cell-popover";
@@ -33,6 +33,8 @@ interface VideoCellProps {
   setSoloAudioSlot: (index: number | null) => void;
   isGlobalMuted: boolean;
   masterVolume: number;
+  activeVideoSlot: number | null;
+  setActiveVideoSlot: (index: number | null) => void;
 }
 
 export function VideoCell({
@@ -44,9 +46,13 @@ export function VideoCell({
   soloAudioSlot,
   setSoloAudioSlot,
   isGlobalMuted,
-  masterVolume
+  masterVolume,
+  activeVideoSlot,
+  setActiveVideoSlot,
 }: VideoCellProps) {
   const { media, isPlaying, transform, aspectRatio } = cellState;
+
+  const isActive = activeVideoSlot === index;
 
   React.useEffect(() => {
     const video = document.getElementById(`video-${index}`) as HTMLVideoElement | null;
@@ -88,10 +94,22 @@ export function VideoCell({
     if (soloAudioSlot === index) {
       setSoloAudioSlot(null);
     }
+    if (activeVideoSlot === index) {
+      setActiveVideoSlot(null);
+    }
+  };
+
+  const handleFocusClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setActiveVideoSlot(isActive ? null : index);
   };
 
   return (
-    <div className="flex items-center justify-center relative bg-background group/cell overflow-hidden">
+    <div className={cn(
+        "flex items-center justify-center relative bg-background group/cell overflow-hidden transition-all",
+        isActive && "ring-2 ring-primary ring-inset"
+      )}
+    >
       {media ? (
         <div className="w-full h-full relative">
           <video
@@ -126,6 +144,9 @@ export function VideoCell({
           </div>
 
           <div className="absolute bottom-1 right-1 flex items-center gap-1 opacity-0 group-hover/cell:opacity-100 transition-opacity">
+            <Button variant="ghost" size="icon" className={cn("h-7 w-7 text-white hover:bg-white/20 hover:text-white", isActive && "bg-primary/50 text-white")} onClick={handleFocusClick}>
+              <Focus className="h-4 w-4" />
+            </Button>
             <VideoCellPopover
                 index={index}
                 cellState={cellState}
@@ -144,5 +165,3 @@ export function VideoCell({
     </div>
   );
 }
-
-    
