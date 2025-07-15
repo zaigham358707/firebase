@@ -237,14 +237,6 @@ export function MediaVerseSidebar({
                 <Tags /><span>Untagged</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                 onClick={() => setActiveView("trending")}
-                 isActive={isViewActive("trending")}
-                 tooltip="Trending">
-                 <BarChart2 /><span>Trending</span>
-               </SidebarMenuButton>
-            </SidebarMenuItem>
         </SidebarMenu>
 
       </SidebarContent>
