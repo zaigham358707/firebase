@@ -7,7 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Settings, Repeat, RotateCw, FlipHorizontal, Clock } from "lucide-react";
-import type { VideoCellState } from "./video-cell";
+import type { VideoCellState } from "@/types";
 import { RadioGroup, RadioGroupItem } from "./ui/radio-group";
 import { Separator } from "./ui/separator";
 import { cn } from "@/lib/utils";
@@ -62,19 +62,25 @@ export function VideoCellPopover({
 
              <div className="space-y-2">
               <Label className="text-sm">Playback Speed</Label>
-              <div className="flex gap-1">
-                {[0.5, 1, 1.5, 2].map(rate => (
-                    <Button 
+              <RadioGroup
+                value={String(playbackRate)}
+                onValueChange={(value: string) => updateGridState(index, { playbackRate: parseFloat(value) })}
+                className="flex gap-1"
+              >
+                  {[0.5, 1, 1.5, 2].map(rate => (
+                    <Label
                         key={rate}
-                        variant="outline"
-                        size="sm"
-                        className={cn("h-8 flex-1", playbackRate === rate && "bg-accent")}
-                        onClick={() => updateGridState(index, { playbackRate: rate })}
+                        htmlFor={`rate-${index}-${rate}`}
+                        className={cn(
+                            "flex-1 text-center border rounded-md p-1.5 cursor-pointer has-[input:checked]:bg-accent has-[input:checked]:text-accent-foreground text-xs h-8 flex items-center justify-center",
+                            "hover:bg-muted/50 transition-colors"
+                         )}
                     >
+                         <RadioGroupItem value={String(rate)} id={`rate-${index}-${rate}`} className="sr-only" />
                         {rate}x
-                    </Button>
-                ))}
-              </div>
+                    </Label>
+                 ))}
+              </RadioGroup>
             </div>
 
             <Separator />
@@ -93,15 +99,15 @@ export function VideoCellPopover({
                 onValueChange={(value: string) => updateGridState(index, { aspectRatio: value as 'contain' | 'cover' | 'fill' })}
                 className="flex gap-2"
               >
-                <Label htmlFor={`ar-contain-${index}`} className="flex items-center gap-2 border rounded-md p-2 cursor-pointer has-[input:checked]:bg-accent has-[input:checked]:text-accent-foreground text-xs">
+                <Label htmlFor={`ar-contain-${index}`} className="flex-1 text-center border rounded-md p-2 cursor-pointer has-[input:checked]:bg-accent has-[input:checked]:text-accent-foreground text-xs flex items-center justify-center gap-2 hover:bg-muted/50 transition-colors">
                     <RadioGroupItem value="contain" id={`ar-contain-${index}`} />
                     Contain
                 </Label>
-                <Label htmlFor={`ar-cover-${index}`} className="flex items-center gap-2 border rounded-md p-2 cursor-pointer has-[input:checked]:bg-accent has-[input:checked]:text-accent-foreground text-xs">
+                <Label htmlFor={`ar-cover-${index}`} className="flex-1 text-center border rounded-md p-2 cursor-pointer has-[input:checked]:bg-accent has-[input:checked]:text-accent-foreground text-xs flex items-center justify-center gap-2 hover:bg-muted/50 transition-colors">
                     <RadioGroupItem value="cover" id={`ar-cover-${index}`} />
                     Cover
                 </Label>
-                 <Label htmlFor={`ar-fill-${index}`} className="flex items-center gap-2 border rounded-md p-2 cursor-pointer has-[input:checked]:bg-accent has-[input:checked]:text-accent-foreground text-xs">
+                 <Label htmlFor={`ar-fill-${index}`} className="flex-1 text-center border rounded-md p-2 cursor-pointer has-[input:checked]:bg-accent has-[input:checked]:text-accent-foreground text-xs flex items-center justify-center gap-2 hover:bg-muted/50 transition-colors">
                     <RadioGroupItem value="fill" id={`ar-fill-${index}`} />
                     Fill
                 </Label>
