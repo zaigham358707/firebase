@@ -109,7 +109,7 @@ export function MediaCard({
           </CardTitle>
           <div className="text-xs text-muted-foreground mt-1.5 flex items-center justify-between">
             <span>{(media.metadata.size / 1024 / 1024).toFixed(2)} MB</span>
-            <span>{new Date(media.metadata.createdAt).toLocaleDateString()}</span>
+            <span>{new Date(media.metadata.createdAt).toLocaleDateString('en-CA')}</span>
           </div>
           <div className="flex flex-wrap gap-1.5 mt-2">
               {media.tags.slice(0, 3).map(tag => (
