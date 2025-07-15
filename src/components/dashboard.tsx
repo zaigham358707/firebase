@@ -444,12 +444,6 @@ export function Dashboard() {
             <div className="h-16 flex flex-row items-center justify-between border-b px-4 lg:px-6 bg-card sticky top-0 z-10">
               <div className="flex items-center gap-4">
                 <h1 className="text-lg font-headline font-semibold">{getHeaderTitle()}</h1>
-                {isFilteredView && (
-                     <Button variant="ghost" size="sm" onClick={resetFilters} className="text-muted-foreground">
-                        <XCircle className="w-4 h-4 mr-2"/>
-                        Clear
-                     </Button>
-                )}
               </div>
               <div className="flex items-center gap-2">
                 
@@ -493,6 +487,13 @@ export function Dashboard() {
                             </DropdownMenuRadioGroup>
                         </DropdownMenuContent>
                     </DropdownMenu>
+
+                     {isFilteredView && (
+                         <Button variant="ghost" size="sm" onClick={resetFilters} className="text-muted-foreground">
+                            <XCircle className="w-4 h-4 mr-2"/>
+                            Clear
+                         </Button>
+                    )}
 
                     <Button variant="default" onClick={() => fileInputRef.current?.click()} disabled={isUploading}>
                       {isUploading ? <Loader2 className="h-4 w-4 mr-2 animate-spin"/> : <Upload className="h-4 w-4 mr-2"/>}

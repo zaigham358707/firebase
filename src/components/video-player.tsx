@@ -136,6 +136,16 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
   const { toast } = useToast();
 
   React.useEffect(() => {
+    // When the player mounts, disable scrolling on the body
+    document.body.style.overflow = 'hidden';
+    
+    // When the player unmounts, re-enable scrolling
+    return () => {
+      document.body.style.overflow = 'auto';
+    };
+  }, []);
+
+  React.useEffect(() => {
     if (typeof window === 'undefined') return;
     try {
         localStorage.setItem('videoPlayerSettings', JSON.stringify(settings));
