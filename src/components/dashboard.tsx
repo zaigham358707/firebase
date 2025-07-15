@@ -69,7 +69,7 @@ async function generateVideoThumbnail(file: File): Promise<string> {
 
 export function Dashboard() {
   const [mediaFiles, setMediaFiles] = React.useState<MediaFile[]>(initialMedia);
-  const [categories] = React.useState<Category[]>(initialCategories);
+  const [categories, setCategories] = React.useState<Category[]>(initialCategories);
   const [favParts, setFavParts] = React.useState<FavPart[]>(initialFavParts);
   
   const [activeView, setActiveView] = React.useState<View>("dashboard");

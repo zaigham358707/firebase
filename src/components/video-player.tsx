@@ -57,7 +57,9 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
         }
       };
       const setVideoDuration = () => {
-        setDuration(video.duration);
+        if (video.duration) {
+          setDuration(video.duration);
+        }
       };
 
       const handlePlay = () => setIsPlaying(true);
@@ -65,6 +67,7 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
 
       video.addEventListener("timeupdate", updateProgress);
       video.addEventListener("loadedmetadata", setVideoDuration);
+      video.addEventListener("durationchange", setVideoDuration);
       video.addEventListener("play", handlePlay);
       video.addEventListener("pause", handlePause);
       
@@ -73,6 +76,7 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
       return () => {
         video.removeEventListener("timeupdate", updateProgress);
         video.removeEventListener("loadedmetadata", setVideoDuration);
+        video.removeEventListener("durationchange", setVideoDuration);
         video.removeEventListener("play", handlePlay);
         video.removeEventListener("pause", handlePause);
       };
@@ -124,10 +128,10 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
 
   const handleProgressChange = (value: number[]) => {
     const newProgress = value[0];
-    setProgress(newProgress);
     if (videoRef.current && duration > 0) {
       videoRef.current.currentTime = newProgress * duration;
     }
+    setProgress(newProgress);
   };
   
   const toggleFullscreen = () => {
@@ -150,7 +154,7 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
   };
   
   const formatTime = (timeInSeconds: number) => {
-    if (isNaN(timeInSeconds) || timeInSeconds === 0) return "00:00";
+    if (isNaN(timeInSeconds) || timeInSeconds <= 0) return "00:00";
     const date = new Date(timeInSeconds * 1000);
     const hh = date.getUTCHours();
     const mm = date.getUTCMinutes();
@@ -163,7 +167,7 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-0 border-0 max-w-none w-screen h-screen">
+      <DialogContent className="p-0 border-0 bg-transparent shadow-none max-w-none w-full h-full flex items-center justify-center">
         <>
           <DialogTitle asChild>
             <VisuallyHidden>{media.title}</VisuallyHidden>
@@ -207,7 +211,7 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
                     max={1}
                     step={0.001}
                     onValueChange={handleProgressChange}
-                    className="h-1.5"
+                    className="h-1.5 cursor-pointer"
                   />
                   <div className="flex justify-between items-center text-white">
                     <div className="flex items-center gap-4">
@@ -228,6 +232,7 @@ export function VideoPlayer({ media, onClose, onMarkClip }: VideoPlayerProps) {
                           max={1}
                           step={0.01}
                           onValueChange={handleVolumeChange}
+                          className="cursor-pointer"
                         />
                       </div>
                       <span className="text-xs font-mono">{formatTime(progress * duration)} / {formatTime(duration)}</span>
