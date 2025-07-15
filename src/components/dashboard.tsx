@@ -223,7 +223,7 @@ export function Dashboard() {
       media = media.filter((file) => file.isFavorite);
     } else if (typeof activeView === "object" && "id" in activeView) {
       media = media.filter((file) => file.category === activeView.name);
-    } else if (typeof activeView === 'string') {
+    } else if (typeof activeView === 'string' && activeView !== 'dashboard') {
         switch(activeView) {
             case 'recent':
                 media.sort((a,b) => new Date(b.metadata.createdAt).getTime() - new Date(a.metadata.createdAt).getTime());
