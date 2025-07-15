@@ -673,5 +673,3 @@ function SettingsPopover({ children, settings, setSettings, onTogglePip, isPip }
         </Popover>
     )
 }
-
-    
