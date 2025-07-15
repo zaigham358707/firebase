@@ -51,6 +51,7 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
   const [isFullscreen, setIsFullscreen] = React.useState(false);
   const [showControls, setShowControls] = React.useState(true);
   const [isHelpOpen, setIsHelpOpen] = React.useState(false);
+  const [isPip, setIsPip] = React.useState(false);
   const controlsTimeoutRef = React.useRef<NodeJS.Timeout>();
 
   const { toast } = useToast();
@@ -79,12 +80,16 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
 
       const handlePlay = () => setIsPlaying(true);
       const handlePause = () => setIsPlaying(false);
+      const handleEnterPip = () => setIsPip(true);
+      const handleLeavePip = () => setIsPip(false);
 
       video.addEventListener("timeupdate", updateProgress);
       video.addEventListener("loadedmetadata", setVideoDuration);
       video.addEventListener("durationchange", setVideoDuration);
       video.addEventListener("play", handlePlay);
       video.addEventListener("pause", handlePause);
+      video.addEventListener("enterpictureinpicture", handleEnterPip);
+      video.addEventListener("leavepictureinpicture", handleLeavePip);
       
       video.play().catch(() => setIsPlaying(false));
       video.loop = isLooping;
@@ -95,6 +100,8 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
         video.removeEventListener("durationchange", setVideoDuration);
         video.removeEventListener("play", handlePlay);
         video.removeEventListener("pause", handlePause);
+        video.removeEventListener("enterpictureinpicture", handleEnterPip);
+        video.removeEventListener("leavepictureinpicture", handleLeavePip);
       };
     }
   }, [media.url, clip, isLooping]);
@@ -150,6 +157,26 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
       seek(newTime);
     }
   }, [duration, seek]);
+
+   const togglePip = async () => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    try {
+        if (document.pictureInPictureElement) {
+            await document.exitPictureInPicture();
+        } else if (document.pictureInPictureEnabled) {
+            await video.requestPictureInPicture();
+        }
+    } catch (error) {
+        console.error("PiP Error:", error);
+        toast({
+            variant: "destructive",
+            title: "Picture-in-Picture Error",
+            description: "Could not enter or exit Picture-in-Picture mode.",
+        });
+    }
+  };
   
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -194,26 +221,6 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
       });
     } else {
       document.exitFullscreen();
-    }
-  };
-
-  const togglePip = async () => {
-    const video = videoRef.current;
-    if (!video) return;
-
-    try {
-        if (document.pictureInPictureElement) {
-            await document.exitPictureInPicture();
-        } else if (document.pictureInPictureEnabled) {
-            await video.requestPictureInPicture();
-        }
-    } catch (error) {
-        console.error("PiP Error:", error);
-        toast({
-            variant: "destructive",
-            title: "Picture-in-Picture Error",
-            description: "Could not enter or exit Picture-in-Picture mode.",
-        });
     }
   };
 
@@ -348,7 +355,7 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
                                   </div>
                                   <div className="flex items-center justify-between">
                                      <Label htmlFor="pip-video" className="text-sm flex items-center gap-2 font-normal"><PictureInPicture className="w-3.5 h-3.5"/> Picture-in-Picture</Label>
-                                     <Button variant="ghost" size="icon" className="h-auto w-auto p-0" onClick={togglePip}><Switch id="pip-video" checked={!!document.pictureInPictureElement} /></Button>
+                                     <Switch id="pip-video" checked={isPip} onCheckedChange={togglePip} />
                                   </div>
                                   <Popover>
                                       <PopoverTrigger asChild>
