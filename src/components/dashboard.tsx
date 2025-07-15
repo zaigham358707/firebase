@@ -325,6 +325,19 @@ export function Dashboard() {
     document.documentElement.className = settings.theme;
   }, [settings.theme]);
 
+  const imageFiles = React.useMemo(() => filteredMedia.filter(f => f.type === 'image'), [filteredMedia]);
+  const selectedImageIndex = React.useMemo(() => {
+    if (selectedMedia?.type !== 'image') return -1;
+    return imageFiles.findIndex(f => f.id === selectedMedia.id);
+  }, [selectedMedia, imageFiles]);
+
+  const handleImageViewerIndexChange = (newIndex: number) => {
+    if (imageFiles[newIndex]) {
+        setSelectedMedia(imageFiles[newIndex]);
+    }
+  };
+
+
   return (
     <SidebarProvider>
       <MediaVerseSidebar
@@ -415,10 +428,12 @@ export function Dashboard() {
             onMarkClip={handleMarkClip}
           />
         )}
-        {selectedMedia?.type === 'image' && (
+        {selectedMedia?.type === 'image' && selectedImageIndex !== -1 && (
           <ImageViewer
-            media={selectedMedia}
+            mediaFiles={imageFiles}
+            currentIndex={selectedImageIndex}
             onClose={() => setSelectedMedia(null)}
+            onIndexChange={handleImageViewerIndexChange}
           />
         )}
       </AnimatePresence>

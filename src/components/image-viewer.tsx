@@ -7,18 +7,24 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import type { MediaFile } from "@/types";
 import { ZoomIn, ZoomOut, RotateCw, Info, X, ChevronLeft, ChevronRight } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 interface ImageViewerProps {
-  media: MediaFile;
+  mediaFiles: MediaFile[];
+  currentIndex: number;
+  onIndexChange: (index: number) => void;
   onClose: () => void;
 }
 
-export function ImageViewer({ media, onClose }: ImageViewerProps) {
+export function ImageViewer({ mediaFiles, currentIndex, onIndexChange, onClose }: ImageViewerProps) {
   const [scale, setScale] = React.useState(1);
   const [rotation, setRotation] = React.useState(0);
   const [showInfo, setShowInfo] = React.useState(false);
   const [showControls, setShowControls] = React.useState(true);
   const controlsTimeoutRef = React.useRef<NodeJS.Timeout>();
+
+  const media = mediaFiles[currentIndex];
+  if (!media) return null;
 
   const isBlobUrl = media.url.startsWith('blob:');
 
@@ -35,6 +41,31 @@ export function ImageViewer({ media, onClose }: ImageViewerProps) {
         if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
     }
   }, [hideControls]);
+  
+  // Reset transform when image changes
+  React.useEffect(() => {
+    setScale(1);
+    setRotation(0);
+  }, [currentIndex]);
+
+
+  const navigate = (direction: 'next' | 'prev') => {
+    const newIndex = direction === 'next' 
+      ? (currentIndex + 1) % mediaFiles.length
+      : (currentIndex - 1 + mediaFiles.length) % mediaFiles.length;
+    onIndexChange(newIndex);
+  }
+
+  React.useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+        if (e.key === 'ArrowRight') navigate('next');
+        if (e.key === 'ArrowLeft') navigate('prev');
+        if (e.key === 'Escape') onClose();
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [currentIndex, mediaFiles.length]);
+
 
   const backdropVariants = {
     hidden: { opacity: 0 },
@@ -60,9 +91,9 @@ export function ImageViewer({ media, onClose }: ImageViewerProps) {
         hideControls();
       }}
       onMouseLeave={() => hideControls()}
-      onClick={onClose}
     >
       <motion.div
+        key={media.id}
         variants={imageVariants}
         className="relative w-full h-full flex items-center justify-center"
         onClick={(e) => e.stopPropagation()}
@@ -98,13 +129,18 @@ export function ImageViewer({ media, onClose }: ImageViewerProps) {
                         <X />
                     </Button>
                 </div>
-                
-                <Button variant="ghost" size="icon" className="absolute left-4 top-1/2 -translate-y-1/2 text-white bg-black/30 hover:bg-black/60 rounded-full h-12 w-12 pointer-events-auto">
-                    <ChevronLeft className="w-8 h-8"/>
-                </Button>
-                <Button variant="ghost" size="icon" className="absolute right-4 top-1/2 -translate-y-1/2 text-white bg-black/30 hover:bg-black/60 rounded-full h-12 w-12 pointer-events-auto">
-                    <ChevronRight className="w-8 h-8"/>
-                </Button>
+
+                <div className="absolute inset-y-0 left-0 w-1/5 group pointer-events-auto cursor-pointer flex items-center" onClick={() => navigate('prev')}>
+                    <Button variant="ghost" size="icon" className="ml-4 text-white bg-black/30 hover:bg-black/60 rounded-full h-12 w-12 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <ChevronLeft className="w-8 h-8"/>
+                    </Button>
+                </div>
+                 <div className="absolute inset-y-0 right-0 w-1/5 group pointer-events-auto cursor-pointer flex items-center justify-end" onClick={() => navigate('next')}>
+                     <Button variant="ghost" size="icon" className="mr-4 text-white bg-black/30 hover:bg-black/60 rounded-full h-12 w-12 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <ChevronRight className="w-8 h-8"/>
+                    </Button>
+                </div>
+
 
                 <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 bg-black/50 backdrop-blur-sm rounded-full p-2 flex items-center gap-2 shadow-lg pointer-events-auto">
                     <Button variant="ghost" size="icon" onClick={() => setScale(s => s * 1.2)} className="text-white hover:text-white hover:bg-white/20"><ZoomIn /></Button>
