@@ -57,6 +57,7 @@ interface VideoPlayerSettings {
     // Gestures
     enableSwipeSeek: boolean;
     enableDoubleClickFullscreen: boolean;
+    enableSingleClickPlayPause: boolean;
     
     // Misc
     rememberVolume: boolean;
@@ -80,6 +81,7 @@ const defaultPlayerSettings: VideoPlayerSettings = {
     autoHideDelay: 3000,
     enableSwipeSeek: true,
     enableDoubleClickFullscreen: true,
+    enableSingleClickPlayPause: true,
     rememberVolume: true,
 }
 
@@ -104,13 +106,29 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
   const [isHelpOpen, setIsHelpOpen] = React.useState(false);
   const [isPip, setIsPip] = React.useState(false);
   const controlsTimeoutRef = React.useRef<NodeJS.Timeout>();
-  const [settings, setSettings] = React.useState<VideoPlayerSettings>(defaultPlayerSettings);
+  const [settings, setSettings] = React.useState<VideoPlayerSettings>(() => {
+    try {
+        const savedSettings = localStorage.getItem('videoPlayerSettings');
+        return savedSettings ? JSON.parse(savedSettings) : defaultPlayerSettings;
+    } catch (error) {
+        console.error("Failed to load settings from localStorage", error);
+        return defaultPlayerSettings;
+    }
+  });
   
   const isSeekingWithSwipe = React.useRef(false);
   const swipeSeekStartTime = React.useRef(0);
 
 
   const { toast } = useToast();
+
+  React.useEffect(() => {
+    try {
+        localStorage.setItem('videoPlayerSettings', JSON.stringify(settings));
+    } catch (error) {
+        console.error("Failed to save settings to localStorage", error);
+    }
+  }, [settings]);
 
   React.useEffect(() => {
     const video = videoRef.current;
@@ -268,13 +286,13 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
         case 'f': e.preventDefault(); toggleFullscreen(); break;
         case 'arrowleft': e.preventDefault(); seekRelative(-settings.seekSeconds); break;
         case 'arrowright': e.preventDefault(); seekRelative(settings.seekSeconds); break;
-        case 'p': e.preventDefault(); togglePip(); break;
-        case '?': e.preventDefault(); setIsHelpOpen(o => !o); break;
+        case 'p': if(settings.showPipButton) { e.preventDefault(); togglePip(); } break;
+        case '?': if(settings.showHelpButton) { e.preventDefault(); setIsHelpOpen(o => !o); } break;
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [togglePlay, seekRelative, settings.seekSeconds]);
+  }, [togglePlay, seekRelative, settings.seekSeconds, settings.showPipButton, settings.showHelpButton]);
 
   
   const handleVolumeChange = (value: number[]) => {
@@ -319,6 +337,12 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
     if (isSeekingWithSwipe.current) {
         isSeekingWithSwipe.current = false;
         if (playerRef.current) playerRef.current.style.cursor = 'default';
+    }
+  };
+
+  const handleVideoClick = () => {
+    if (settings.enableSingleClickPlayPause) {
+        togglePlay();
     }
   };
 
@@ -371,7 +395,7 @@ export function VideoPlayer({ media, clip, onClose, onMarkClip }: VideoPlayerPro
               ref={videoRef}
               src={media.url}
               className={cn("max-w-[100vw] max-h-[100vh] object-contain", settings.enableSwipeSeek && "cursor-pointer")}
-              onClick={togglePlay}
+              onClick={handleVideoClick}
               onDoubleClick={() => settings.enableDoubleClickFullscreen && toggleFullscreen()}
               onMouseDown={handleMouseDown}
             />
@@ -509,7 +533,7 @@ function MarkClipPopover({ media, currentTime, onMarkClip, toast }: {media: Medi
             <PopoverTrigger asChild>
                 <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white rounded-full"><Scissors /></Button>
             </PopoverTrigger>
-            <PopoverContent align="end" side="top" className="w-80 bg-black/60 border-neutral-700 text-white backdrop-blur-md">
+            <PopoverContent align="end" side="top" className="w-80 bg-black/60 border-neutral-700 text-white backdrop-blur-md" onClick={e => e.stopPropagation()}>
                 <form onSubmit={handleSubmit} className="grid gap-4">
                     <div className="space-y-2">
                         <h4 className="font-medium leading-none">Mark New Clip</h4>
@@ -549,7 +573,7 @@ function SettingsPopover({ children, settings, setSettings, onTogglePip, isPip }
     return (
         <Popover>
             <PopoverTrigger asChild>{children}</PopoverTrigger>
-            <PopoverContent align="end" side="top" className="w-80 p-0 bg-black/60 border-neutral-700 text-white backdrop-blur-md">
+            <PopoverContent align="end" side="top" className="w-80 p-0 bg-black/60 border-neutral-700 text-white backdrop-blur-md" onClick={e => e.stopPropagation()}>
                 <div className="p-3">
                     <h4 className="font-medium leading-none">Player Settings</h4>
                     <p className="text-sm text-muted-foreground">Customize your viewing experience.</p>
@@ -566,11 +590,7 @@ function SettingsPopover({ children, settings, setSettings, onTogglePip, isPip }
                                 <Label className="font-normal">Loop</Label>
                                 <Switch checked={settings.loop} onCheckedChange={(val) => handleSettingChange('loop', val)} />
                             </div>
-                            <div className="flex items-center justify-between">
-                                <Label className="font-normal">Picture-in-Picture</Label>
-                                <Switch checked={isPip} onCheckedChange={onTogglePip} />
-                            </div>
-                            <div className="flex items-center justify-between">
+                             <div className="flex items-center justify-between">
                                 <Label className="font-normal">Start Muted</Label>
                                 <Switch checked={settings.startMuted} onCheckedChange={(val) => handleSettingChange('startMuted', val)} />
                             </div>
@@ -623,11 +643,21 @@ function SettingsPopover({ children, settings, setSettings, onTogglePip, isPip }
                                 <Label className="font-normal">Help Button</Label>
                                 <Switch checked={settings.showHelpButton} onCheckedChange={(val) => handleSettingChange('showHelpButton', val)} />
                             </div>
+                            {settings.showPipButton && (
+                                <div className="flex items-center justify-between">
+                                    <Label className="font-normal">Picture-in-Picture</Label>
+                                    <Switch checked={isPip} onCheckedChange={onTogglePip} />
+                                </div>
+                            )}
                          </AccordionContent>
                     </AccordionItem>
                     <AccordionItem value="gestures">
                          <AccordionTrigger className="px-3 text-sm"><div className="flex items-center gap-2"><MousePointerClick className="h-4 w-4"/>Gestures</div></AccordionTrigger>
                          <AccordionContent className="px-3 pb-3 space-y-4">
+                            <div className="flex items-center justify-between">
+                                <Label className="font-normal">Single Click Play/Pause</Label>
+                                <Switch checked={settings.enableSingleClickPlayPause} onCheckedChange={(val) => handleSettingChange('enableSingleClickPlayPause', val)} />
+                            </div>
                             <div className="flex items-center justify-between">
                                 <Label className="font-normal">Swipe to Seek</Label>
                                 <Switch checked={settings.enableSwipeSeek} onCheckedChange={(val) => handleSettingChange('enableSwipeSeek', val)} />
@@ -643,3 +673,5 @@ function SettingsPopover({ children, settings, setSettings, onTogglePip, isPip }
         </Popover>
     )
 }
+
+    
