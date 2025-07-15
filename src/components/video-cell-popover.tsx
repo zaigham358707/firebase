@@ -20,6 +20,7 @@ interface VideoCellPopoverProps {
   cellState: VideoCellState;
   updateGridState: (index: number, updates: Partial<VideoCellState>) => void;
   onSnapshot: () => void;
+  inFullscreen?: boolean;
 }
 
 export function VideoCellPopover({
@@ -27,11 +28,13 @@ export function VideoCellPopover({
   cellState,
   updateGridState,
   onSnapshot,
+  inFullscreen = false,
 }: VideoCellPopoverProps) {
   const { isLooping, isMuted, aspectRatio, transform, playbackRate, volume } = cellState;
   
   const {attributes, listeners, setNodeRef, transform: dndTransform} = useDraggable({
     id: `popover-${index}`,
+    disabled: !inFullscreen,
   });
 
   const style = {
@@ -52,24 +55,29 @@ export function VideoCellPopover({
      });
   }
   
+  const popoverButton = (
+    <Button variant="ghost" size="icon" className={cn("h-7 w-7", inFullscreen && "text-white hover:bg-white/20 hover:text-white rounded-full")} onClick={e => e.stopPropagation()}>
+      <Settings className="h-4 w-4" />
+    </Button>
+  );
+
   return (
     <Popover>
       <TooltipProvider>
-      <Tooltip><TooltipTrigger asChild>
-      <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={e => e.stopPropagation()}>
-          <Settings className="h-4 w-4" />
-        </Button>
-      </PopoverTrigger>
-      </TooltipTrigger><TooltipContent side="top"><p>Video Settings</p></TooltipContent></Tooltip>
+      {inFullscreen ? (
+          <PopoverTrigger asChild>{popoverButton}</PopoverTrigger>
+      ) : (
+          <Tooltip><TooltipTrigger asChild>{popoverButton}</TooltipTrigger><TooltipContent side="top"><p>Video Settings</p></TooltipContent></Tooltip>
+      )}
       <PopoverContent 
         ref={setNodeRef}
         style={style}
         className="w-80 p-0" 
         onClick={e => e.stopPropagation()} 
         onMouseDown={e => e.stopPropagation()}
-        side="top"
+        side={inFullscreen ? "top" : "left"}
         align="end"
+        sideOffset={inFullscreen ? 8 : 4}
       >
         <div {...listeners} {...attributes} className="p-3 cursor-grab active:cursor-grabbing">
           <h4 className="font-medium leading-none">Video Settings</h4>
@@ -168,3 +176,5 @@ const TransformSlider = ({ label, value, min, max, step, onValueChange }: { labe
     </div>
   )
 }
+
+    

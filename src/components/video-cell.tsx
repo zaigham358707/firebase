@@ -12,6 +12,7 @@ import { useDroppable, useDraggable } from "@dnd-kit/core";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { initialCellState } from "./grid-player";
 import { motion, AnimatePresence } from "framer-motion";
+import { CSS } from '@dnd-kit/utilities';
 
 interface VideoCellProps {
   index: number;
@@ -28,11 +29,8 @@ interface VideoCellProps {
   onFullscreen: () => void;
   isDragOver: boolean;
   setDragOver: (index: number | null) => void;
-  onSlotDrop: (e: React.DragEvent<HTMLDivElement>) => void;
-  onDragStart: (e: React.DragEvent<HTMLDivElement>) => void;
-  onDragEnd: (e: React.DragEvent<HTMLDivElement>) => void;
-  soloAudioSlot: number | null; // Keep for potential future use
-  setSoloAudioSlot: (index: number | null) => void; // Keep for potential future use
+  soloAudioSlot: number | null;
+  setSoloAudioSlot: (index: number | null) => void;
 }
 
 const formatTime = (timeInSeconds: number) => {
@@ -57,14 +55,22 @@ export function VideoCell({
   onSnapshot,
   onFullscreen,
   isDragOver,
-  setDragOver,
-  onSlotDrop,
-  onDragStart,
-  onDragEnd
+  setDragOver
 }: VideoCellProps) {
   const { media, isPlaying, transform, aspectRatio, progress, duration, startTime, isMuted, volume } = cellState;
-  const cellRef = React.useRef<HTMLDivElement>(null);
   const [isHovered, setIsHovered] = React.useState(false);
+
+  const { isOver, setNodeRef: setDroppableNodeRef } = useDroppable({
+    id: `slot-${index}`,
+  });
+  const { attributes, listeners, setNodeRef: setDraggableNodeRef, transform: dndTransform } = useDraggable({
+    id: `slot-${index}`,
+    disabled: !media,
+  });
+
+  const style = {
+    transform: CSS.Translate.toString(dndTransform),
+  };
 
   const isActive = activeVideoSlot === index;
   
@@ -113,26 +119,6 @@ export function VideoCell({
     updateGridState(index, { startTime: progress });
   };
   
-  React.useEffect(() => {
-    const currentCell = cellRef.current;
-    if (!currentCell || !media) return;
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-        if(e.key.toLowerCase() === 's') {
-            e.preventDefault();
-            handleSetStartTime();
-        }
-    }
-    const onFocus = () => currentCell.addEventListener('keydown', handleKeyDown);
-    const onBlur = () => currentCell.removeEventListener('keydown', handleKeyDown);
-    currentCell.addEventListener('focus', onFocus);
-    currentCell.addEventListener('blur', onBlur);
-    return () => {
-        currentCell.removeEventListener('focus', onFocus);
-        currentCell.removeEventListener('blur', onBlur);
-    }
-  }, [progress, media]);
-
   const handleClearSlot = (e: React.MouseEvent) => {
     e.stopPropagation();
     updateGridState(index, { media: null, ...initialCellState });
@@ -159,7 +145,8 @@ export function VideoCell({
       updateGridState(index, { isMuted: !isMuted });
   }
   
-  const handleDoubleClick = () => {
+  const handleDoubleClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
     if (media) {
       onFullscreen();
     }
@@ -167,27 +154,27 @@ export function VideoCell({
 
   return (
     <div 
-        ref={cellRef}
-        tabIndex={0}
+        ref={setDroppableNodeRef}
         className={cn(
             "flex items-center justify-center relative bg-black group/cell overflow-hidden transition-all outline-none border border-transparent",
             isActive && "ring-2 ring-primary ring-inset z-10 border-primary",
             isDragOver && !cellState.media && "bg-primary/20",
+            dndTransform && "z-20",
         )}
         onDragEnter={() => setDragOver(index)}
         onDragLeave={() => setDragOver(null)}
-        onDrop={onSlotDrop}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
         onDoubleClick={handleDoubleClick}
+        style={style}
     >
       {media ? (
         <div className="w-full h-full relative flex flex-col">
            <div 
+            ref={setDraggableNodeRef}
+            {...listeners}
+            {...attributes}
             className="w-full h-8 bg-black/40 flex-shrink-0 flex items-center justify-between px-2 cursor-grab active:cursor-grabbing"
-            draggable
-            onDragStart={onDragStart}
-            onDragEnd={onDragEnd}
             >
             <div className="flex items-center gap-1.5 overflow-hidden">
                 <span className="text-xs font-bold text-neutral-300 bg-neutral-700/80 w-5 h-5 flex items-center justify-center rounded-sm flex-shrink-0">{index + 1}</span>
