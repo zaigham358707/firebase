@@ -3,22 +3,37 @@
 
 import * as React from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import type { MediaFile, VideoCellState, Snapshot } from "@/types";
+import type { MediaFile, VideoCellState, Snapshot, GridStatePreset } from "@/types";
 import { SelectMediaDialog } from "./select-media-dialog";
 import { VideoCell } from "./video-cell";
 import { GridPlayerControls } from "./grid-player-controls";
 import { SnapshotGallery } from "./snapshot-gallery";
 import { useToast } from "@/hooks/use-toast";
+import { Button } from "./ui/button";
+import { FolderOpen, Grid, HelpCircle, Save, UploadCloud } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
+import { WhatsNewDialog } from "./whats-new-dialog";
+import { HelpDialog } from "./help-dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { StateManagerPopover } from "./state-manager-popover";
 
-export type GridType = "1x1" | "2x1" | "1x2" | "2x2" | "3x2" | "3x3";
+export type GridType = "1x1" | "2x1" | "1x2" | "2x2" | "3x2" | "3x3" | "4x3" | "4x4";
 
 export const gridLayouts: Record<GridType, { rows: number; cols: number; count: number }> = {
   "1x1": { rows: 1, cols: 1, count: 1 },
   "1x2": { rows: 1, cols: 2, count: 2 },
   "2x1": { rows: 2, cols: 1, count: 2 },
   "2x2": { rows: 2, cols: 2, count: 4 },
-  "3x2": { rows: 3, cols: 2, count: 6 },
+  "3x2": { rows: 2, cols: 3, count: 6 },
   "3x3": { rows: 3, cols: 3, count: 9 },
+  "4x3": { rows: 3, cols: 4, count: 12 },
+  "4x4": { rows: 4, cols: 4, count: 16 },
 };
 
 export const initialCellState: Omit<VideoCellState, 'media'> = {
@@ -31,15 +46,22 @@ export const initialCellState: Omit<VideoCellState, 'media'> = {
   playbackRate: 1,
   startTime: 0,
   transform: {
+    scale: 1,
     rotate: 0,
     flipX: false,
+    skew: 0,
+    translateX: 0,
+    translateY: 0,
   },
   aspectRatio: 'contain',
 };
 
-export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
+const APP_VERSION = "2.0";
+
+export function GridPlayer({ allMediaFiles, processFiles }: { allMediaFiles: MediaFile[], processFiles: (files: File[]) => Promise<void> }) {
   const [gridType, setGridType] = React.useState<GridType>("2x2");
   const [gridState, setGridState] = React.useState<VideoCellState[]>([]);
+  const [hasLoaded, setHasLoaded] = React.useState(false);
   
   const playerRef = React.useRef<HTMLDivElement>(null);
   const [isFullscreen, setIsFullscreen] = React.useState(false);
@@ -55,11 +77,80 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
   
   const [snapshots, setSnapshots] = React.useState<Snapshot[]>([]);
   const [isGalleryOpen, setIsGalleryOpen] = React.useState(false);
+  const [isHelpOpen, setIsHelpOpen] = React.useState(false);
+
+  const [dragOverSlot, setDragOverSlot] = React.useState<number | null>(null);
+  const [draggedSlot, setDraggedSlot] = React.useState<number | null>(null);
 
   const videoRefs = React.useRef<(HTMLVideoElement | null)[]>([]);
   const { toast } = useToast();
 
-  const updateGridState = (index: number, updates: Partial<VideoCellState>) => {
+  const [savedStates, setSavedStates] = React.useState<GridStatePreset[]>([]);
+
+  // Load saved state from localStorage on initial mount
+  React.useEffect(() => {
+    try {
+      const savedGrid = localStorage.getItem('gridPlayerState_v2');
+      if (savedGrid) {
+        const { gridType: savedGridType, gridState: savedGridState } = JSON.parse(savedGrid);
+        setGridType(savedGridType);
+        setGridState(savedGridState.map((cell: any) => ({
+          ...initialCellState,
+          ...cell,
+          isPlaying: false, // Don't autoplay on load
+          media: cell.media ? allMediaFiles.find(f => f.id === cell.media.id) || null : null,
+        })));
+      } else {
+        // Initialize with default empty state
+        const newCount = gridLayouts[gridType].count;
+        setGridState(Array(newCount).fill(null).map(() => ({ media: null, ...initialCellState })));
+      }
+
+      const savedPresets = localStorage.getItem('gridPlayerPresets_v2');
+      if (savedPresets) {
+        setSavedStates(JSON.parse(savedPresets));
+      }
+
+    } catch (error) {
+      console.error("Failed to load state from localStorage", error);
+    }
+    setHasLoaded(true);
+
+    const lastVersion = localStorage.getItem('gridPlayerVersion');
+    if (lastVersion !== APP_VERSION) {
+       setTimeout(() => {
+          const whatsNewDialog = document.getElementById('whats-new-trigger');
+          whatsNewDialog?.click();
+          localStorage.setItem('gridPlayerVersion', APP_VERSION);
+       }, 1000);
+    }
+
+  }, [allMediaFiles]);
+
+  // Save state to localStorage whenever it changes
+  React.useEffect(() => {
+    if (!hasLoaded) return;
+    try {
+      const stateToSave = {
+        gridType,
+        gridState: gridState.map(cell => ({
+            ...cell,
+            media: cell.media ? { id: cell.media.id } : null, // Only save media ID
+            isPlaying: false, // Don't save playing state
+        }))
+      };
+      localStorage.setItem('gridPlayerState_v2', JSON.stringify(stateToSave));
+    } catch (error) {
+      console.error("Failed to save state to localStorage", error);
+    }
+  }, [gridType, gridState, hasLoaded]);
+
+  React.useEffect(() => {
+    localStorage.setItem('gridPlayerPresets_v2', JSON.stringify(savedStates));
+  }, [savedStates]);
+
+
+  const updateGridState = React.useCallback((index: number, updates: Partial<VideoCellState>) => {
     setGridState(prev => {
         const newState = [...prev];
         if (newState[index]) {
@@ -71,7 +162,7 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
         }
         return newState;
     });
-  };
+  }, []);
 
   React.useEffect(() => {
     const newCount = gridLayouts[gridType].count;
@@ -127,7 +218,7 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
     if (activeVideoSlot === null) {
       handleMasterPlayPause(isMasterPlaying);
     }
-  }, [activeVideoSlot]);
+  }, [activeVideoSlot, isMasterPlaying, updateGridState]);
 
   React.useEffect(() => {
     const anyVideoPlaying = activeVideoSlot !== null 
@@ -172,8 +263,11 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
     const activeCell = activeVideoSlot !== null ? gridState[activeVideoSlot] : null;
     if (activeCell) return activeCell.progress;
     
-    const firstPlayingCell = gridState.find(c => c.isPlaying);
-    return firstPlayingCell?.progress || 0;
+    if (gridState.length > 0) {
+        const firstPlayingCell = gridState.find(c => c.isPlaying);
+        return firstPlayingCell?.progress || gridState[0]?.progress || 0;
+    }
+    return 0;
   }, [gridState, activeVideoSlot]);
 
   const { rows, cols } = gridLayouts[gridType];
@@ -193,6 +287,12 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
     }
   };
 
+  const handleFrameStep = (direction: number) => {
+    const FRAME_RATE = 30;
+    const timeStep = direction * (1 / FRAME_RATE);
+    handleMasterSeek([Math.max(0, masterProgress + timeStep)]);
+  };
+
   React.useEffect(() => {
     const handleFullscreenChange = () => {
       setIsFullscreen(!!document.fullscreenElement);
@@ -203,7 +303,7 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
 
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || (e.target as HTMLElement).closest('[tabindex="0"]')) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || (e.target as HTMLElement).closest('[role="dialog"]')) return;
       
       switch(e.key.toLowerCase()) {
         case ' ':
@@ -218,6 +318,14 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
           e.preventDefault();
           handleMasterSeek([Math.min(maxDuration, masterProgress + 5)]);
           break;
+        case ',':
+            e.preventDefault();
+            handleFrameStep(-1);
+            break;
+        case '.':
+            e.preventDefault();
+            handleFrameStep(1);
+            break;
         case 'm':
           setIsGlobalMuted(prev => !prev);
           break;
@@ -228,6 +336,14 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
         case 'r':
             e.preventDefault();
             handleSyncAll();
+            break;
+        case 'g':
+            e.preventDefault();
+            setIsGalleryOpen(true);
+            break;
+        case '?':
+            e.preventDefault();
+            setIsHelpOpen(true);
             break;
       }
 
@@ -254,7 +370,14 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
     canvas.height = video.videoHeight;
     const ctx = canvas.getContext('2d');
     if (ctx) {
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const { scale, rotate, flipX, translateX, translateY } = gridState[index].transform;
+      
+      ctx.translate(canvas.width / 2, canvas.height / 2);
+      ctx.rotate(rotate * Math.PI / 180);
+      ctx.scale(flipX ? -scale : scale, scale);
+      ctx.translate(translateX, translateY);
+      ctx.drawImage(video, -video.videoWidth / 2, -video.videoHeight / 2, video.videoWidth, video.videoHeight);
+      
       const dataUrl = canvas.toDataURL('image/png');
       setSnapshots(prev => [...prev, { id: `snap-${Date.now()}`, dataUrl, title: media.title, timestamp: video.currentTime }]);
       toast({
@@ -264,12 +387,110 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
     }
   }
 
+  const handleDrop = async (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragOverSlot(null);
+    if (dragOverSlot !== null && e.dataTransfer.files.length > 0) {
+      const files = Array.from(e.dataTransfer.files);
+      const videoFile = files.find(f => f.type.startsWith('video/'));
+      if(videoFile) {
+        setActiveSlot(dragOverSlot);
+        await processFiles([videoFile]);
+      } else {
+        toast({ variant: 'destructive', title: "Invalid File", description: "Please drop a video file."})
+      }
+    }
+  };
+
+  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  const handleDragStart = (e: React.DragEvent<HTMLDivElement>, index: number) => {
+    setDraggedSlot(index);
+  };
+  
+  const handleDragEnd = (e: React.DragEvent<HTMLDivElement>) => {
+    setDraggedSlot(null);
+    setDragOverSlot(null);
+  }
+
+  const handleSlotDrop = (e: React.DragEvent<HTMLDivElement>, index: number) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (draggedSlot !== null && draggedSlot !== index) {
+      setGridState(prev => {
+        const newGrid = [...prev];
+        const dragged = newGrid[draggedSlot];
+        newGrid[draggedSlot] = newGrid[index];
+        newGrid[index] = dragged;
+        return newGrid;
+      })
+    }
+    setDragOverSlot(null);
+    setDraggedSlot(null);
+  }
+
+  const handleSaveState = (name: string) => {
+    const newState: GridStatePreset = {
+      id: `state-${Date.now()}`,
+      name,
+      gridType,
+      gridState: gridState.map(cell => ({
+        ...cell,
+        media: cell.media ? { id: cell.media.id, title: cell.media.title, url: cell.media.url, type: cell.media.type, thumbnailUrl: cell.media.thumbnailUrl } : null,
+      })),
+    };
+    setSavedStates(prev => [...prev, newState]);
+    toast({ title: "Grid State Saved", description: `Saved as "${name}"`});
+  };
+
+  const handleLoadState = (stateId: string) => {
+    const stateToLoad = savedStates.find(s => s.id === stateId);
+    if (stateToLoad) {
+      setGridType(stateToLoad.gridType);
+      setGridState(stateToLoad.gridState.map(cell => ({
+        ...cell,
+        isPlaying: false,
+      })));
+      toast({ title: "Grid State Loaded", description: `Loaded "${stateToLoad.name}"` });
+    }
+  };
+
+  const handleDeleteState = (stateId: string) => {
+    setSavedStates(prev => prev.filter(s => s.id !== stateId));
+    toast({ title: "Saved State Deleted" });
+  };
 
   return (
     <TooltipProvider>
-    <div ref={playerRef} className="flex flex-col h-full bg-card">
+    <div ref={playerRef} className="flex flex-col h-full bg-neutral-950 text-white" onDrop={handleDrop} onDragOver={handleDragOver}>
+        <div className="flex-shrink-0 p-2 flex items-center justify-between bg-neutral-900 border-b border-neutral-700/50">
+            <div className="flex items-center gap-2">
+                <Grid className="w-5 h-5 text-neutral-400"/>
+                <h1 className="font-semibold text-lg">Grid Player</h1>
+            </div>
+            <div className="flex items-center gap-2">
+                <StateManagerPopover savedStates={savedStates} onSave={handleSaveState} onLoad={handleLoadState} onDelete={handleDeleteState} />
+                <Select value={gridType} onValueChange={(v) => setGridType(v as GridType)}>
+                    <SelectTrigger className="w-[100px] h-9">
+                        <SelectValue placeholder="Select Grid" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {Object.keys(gridLayouts).map((layout) => (
+                        <SelectItem key={layout} value={layout}>
+                            {layout}
+                        </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+                 <WhatsNewDialog />
+            </div>
+        </div>
         <div
-            className="grid flex-grow gap-px bg-border overflow-hidden"
+            className="grid flex-grow gap-px bg-neutral-800 overflow-hidden"
             style={{ gridTemplateColumns, gridTemplateRows }}
         >
             {gridState.map((cellState, index) => (
@@ -288,6 +509,11 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
                     setActiveVideoSlot={setActiveVideoSlot}
                     handleSyncAllToTime={handleSyncAllToTime}
                     onSnapshot={handleSnapshot}
+                    isDragOver={dragOverSlot === index}
+                    setDragOver={setDragOverSlot}
+                    onSlotDrop={(e) => handleSlotDrop(e, index)}
+                    onDragStart={(e) => handleDragStart(e, index)}
+                    onDragEnd={handleDragEnd}
                 />
             ))}
         </div>
@@ -310,12 +536,16 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
             isFullscreen={isFullscreen}
             snapshotCount={snapshots.length}
             onOpenGallery={() => setIsGalleryOpen(true)}
+            onSaveState={() => {}}
+            onLoadState={() => {}}
+            onShowHelp={() => setIsHelpOpen(true)}
+            onFrameStep={handleFrameStep}
         />
 
         <SelectMediaDialog
             isOpen={isDialogOpen}
             onClose={() => setIsDialogOpen(false)}
-            mediaFiles={mediaFiles}
+            mediaFiles={allMediaFiles}
             onSelectMedia={handleSelectMedia}
         />
 
@@ -325,6 +555,7 @@ export function GridPlayer({ mediaFiles }: { mediaFiles: MediaFile[] }) {
             snapshots={snapshots}
             setSnapshots={setSnapshots}
         />
+        <HelpDialog isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
     </div>
     </TooltipProvider>
   );

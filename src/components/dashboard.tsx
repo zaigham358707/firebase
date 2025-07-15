@@ -5,7 +5,6 @@ import * as React from "react";
 import {
   SidebarProvider,
   Sidebar,
-  SidebarHeader,
   SidebarContent,
   SidebarInset,
 } from "@/components/ui/sidebar";
@@ -41,7 +40,10 @@ async function generateVideoThumbnail(file: File): Promise<{ thumbnailUrl: strin
         video.src = URL.createObjectURL(file);
         
         video.onloadeddata = () => {
-            video.currentTime = 1;
+            // Set a slight delay for seeking to ensure metadata is fully loaded.
+            setTimeout(() => {
+                video.currentTime = Math.min(1, video.duration / 2);
+            }, 200);
         };
 
         video.onseeked = () => {
@@ -57,7 +59,7 @@ async function generateVideoThumbnail(file: File): Promise<{ thumbnailUrl: strin
                     duration: video.duration
                 });
             } else {
-                resolve({ 
+                 resolve({ 
                     thumbnailUrl: 'https://placehold.co/600x400.png',
                     resolution: 'N/A',
                     duration: video.duration || 0
@@ -136,10 +138,15 @@ export function Dashboard() {
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = event.target.files;
     if (!files || files.length === 0) return;
+    await processFiles(Array.from(files));
+  };
+  
+  const processFiles = async (files: File[]) => {
+    if (files.length === 0) return;
     setIsUploading(true);
 
     try {
-        const newMediaFilesPromises = Array.from(files).map(async (file) => {
+        const newMediaFilesPromises = files.map(async (file) => {
             let fileType: MediaFile['type'] = 'document';
             let thumbnailUrl = 'https://placehold.co/400x400.png';
             let resolution;
@@ -180,7 +187,7 @@ export function Dashboard() {
         });
 
         const newMediaFiles = await Promise.all(newMediaFilesPromises);
-        setMediaFiles(prev => [...prev, ...newMediaFiles]);
+        setMediaFiles(prev => [...newMediaFiles, ...prev]);
         toast({
             title: `${newMediaFiles.length} file(s) added successfully!`,
             description: "They are now available in your library.",
@@ -198,7 +205,7 @@ export function Dashboard() {
             fileInputRef.current.value = "";
         }
     }
-  };
+  }
 
   const handleToggleFavorite = (id: string) => {
     setMediaFiles((prev) =>
@@ -239,8 +246,6 @@ export function Dashboard() {
                  media = smartFilteredMedia.filter(f => f.tags.length === 0 || (f.tags.length === 2 && f.tags.includes('new') && f.tags.includes('local')));
                 break;
             case 'duplicates':
-                // Note: a more robust duplicate detection would use file hashes.
-                // For now, we use title and size as a proxy.
                 const seen = new Set();
                 const duplicates = new Set();
                 smartFilteredMedia.forEach(f => {
@@ -251,10 +256,6 @@ export function Dashboard() {
                     seen.add(key);
                 });
                 media = smartFilteredMedia.filter(f => duplicates.has(`${f.title}|${f.metadata.size}`));
-                break;
-            case 'trending':
-                 // Placeholder for trending logic. For now, just show favorites.
-                 media = smartFilteredMedia.filter(f => f.isFavorite).sort((a,b) => Math.random() - 0.5);
                 break;
         }
     }
@@ -315,7 +316,6 @@ export function Dashboard() {
     if (activeView === "large-files") return "Large Files";
     if (activeView === "duplicates") return "Duplicates";
     if (activeView === "untagged") return "Untagged";
-    if (activeView === "trending") return "Trending";
     if (activeView === "comparison") return "Grid Player";
     if (searchQuery) return `Search results for "${searchQuery}"`;
     if (typeof activeView === "object" && "name" in activeView) return activeView.name;
@@ -352,86 +352,88 @@ export function Dashboard() {
         onSettingsClick={() => setIsSettingsOpen(true)}
       />
       <SidebarInset>
-        <SidebarHeader className="h-16 flex flex-row items-center justify-between border-b px-4 lg:px-6 bg-card">
-          <div className="flex items-center gap-4">
-            <h1 className="text-lg font-headline font-semibold">{getHeaderTitle()}</h1>
-            {isFilteredView && activeView !== 'comparison' && (
-                 <Button variant="ghost" size="sm" onClick={resetFilters} className="text-muted-foreground">
-                    <XCircle className="w-4 h-4 mr-2"/>
-                    Clear
-                 </Button>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            {activeView !== 'comparison' && (
-              <>
-                <div className="relative w-full max-w-sm hidden md:block">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input type="search" placeholder="Search files, folders..." className="pl-9 bg-background border-2 border-background focus:border-primary transition-colors" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
-                </div>
-
-                <div className="flex items-center gap-1 rounded-md bg-muted p-1">
-                    <Button variant={layout === 'grid' ? 'secondary' : 'ghost'} size="icon" onClick={() => setLayout('grid')}>
-                        <LayoutGrid className="h-4 w-4"/>
-                    </Button>
-                    <Button variant={layout === 'list' ? 'secondary' : 'ghost'} size="icon" onClick={() => setLayout('list')}>
-                        <List className="h-4 w-4"/>
-                    </Button>
-                </div>
-
-                <Button variant="default" onClick={() => fileInputRef.current?.click()} disabled={isUploading}>
-                  {isUploading ? <Loader2 className="h-4 w-4 mr-2 animate-spin"/> : <Upload className="h-4 w-4 mr-2"/>}
-                  {isUploading ? 'Uploading...' : 'Upload'}
-                </Button>
-                 <input
-                    type="file"
-                    ref={fileInputRef}
-                    onChange={handleFileUpload}
-                    className="hidden"
-                    multiple
-                    accept="video/*,image/*,audio/*,application/pdf,application/zip,application/x-rar-compressed,application/x-7z-compressed"
-                />
+        {activeView === 'comparison' ? (
+           <GridPlayer
+              allMediaFiles={mediaFiles}
+              processFiles={processFiles}
+            />
+        ) : (
+        <>
+            <div className="h-16 flex flex-row items-center justify-between border-b px-4 lg:px-6 bg-card sticky top-0 z-10">
+              <div className="flex items-center gap-4">
+                <h1 className="text-lg font-headline font-semibold">{getHeaderTitle()}</h1>
+                {isFilteredView && (
+                     <Button variant="ghost" size="sm" onClick={resetFilters} className="text-muted-foreground">
+                        <XCircle className="w-4 h-4 mr-2"/>
+                        Clear
+                     </Button>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
                 
-                <GridSettingsPopover settings={settings} setSettings={setSettings}>
-                    <Button variant="ghost" size="icon"><SlidersHorizontal /></Button>
-                </GridSettingsPopover>
-              </>
-            )}
-          </div>
-        </SidebarHeader>
-        <SidebarContent className="p-4 lg:p-6 bg-background">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={activeView === 'dashboard' ? `${filterType}-${searchQuery}` : (typeof activeView === 'string' ? `${activeView}-${searchQuery}` : `${activeView.id}-${searchQuery}`)}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              transition={{ duration: settings.enableAnimations ? (settings.animationSpeed === 'fast' ? 0.1 : settings.animationSpeed === 'slow' ? 0.5 : 0.2) : 0 }}
-            >
-              {activeView === "fav-parts" ? (
-                <FavPartsList 
-                  favParts={favParts} 
-                  mediaFiles={mediaFiles} 
-                  onPlayClip={handlePlayClip}
-                  settings={settings}
-                />
-              ) : activeView === 'comparison' ? (
-                <GridPlayer
-                  mediaFiles={mediaFiles.filter(f => f.type === 'video')}
-                />
-              ) : (
-                <MediaGrid
-                  mediaFiles={filteredMedia}
-                  layout={layout}
-                  settings={settings}
-                  onSelectMedia={handleSelectMedia}
-                  onToggleFavorite={handleToggleFavorite}
-                  onSuggestCategory={setMediaForSuggestion}
-                />
-              )}
-            </motion.div>
-          </AnimatePresence>
-        </SidebarContent>
+                    <div className="relative w-full max-w-sm hidden md:block">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input type="search" placeholder="Search files, folders..." className="pl-9 bg-background border-2 border-background focus:border-primary transition-colors" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+                    </div>
+
+                    <div className="flex items-center gap-1 rounded-md bg-muted p-1">
+                        <Button variant={layout === 'grid' ? 'secondary' : 'ghost'} size="icon" onClick={() => setLayout('grid')}>
+                            <LayoutGrid className="h-4 w-4"/>
+                        </Button>
+                        <Button variant={layout === 'list' ? 'secondary' : 'ghost'} size="icon" onClick={() => setLayout('list')}>
+                            <List className="h-4 w-4"/>
+                        </Button>
+                    </div>
+
+                    <Button variant="default" onClick={() => fileInputRef.current?.click()} disabled={isUploading}>
+                      {isUploading ? <Loader2 className="h-4 w-4 mr-2 animate-spin"/> : <Upload className="h-4 w-4 mr-2"/>}
+                      {isUploading ? 'Uploading...' : 'Upload'}
+                    </Button>
+                     <input
+                        type="file"
+                        ref={fileInputRef}
+                        onChange={handleFileUpload}
+                        className="hidden"
+                        multiple
+                        accept="video/*,image/*,audio/*,application/pdf,application/zip,application/x-rar-compressed,application/x-7z-compressed"
+                    />
+                    
+                    <GridSettingsPopover settings={settings} setSettings={setSettings}>
+                        <Button variant="ghost" size="icon"><SlidersHorizontal /></Button>
+                    </GridSettingsPopover>
+              </div>
+            </div>
+            <div className="p-4 lg:p-6 bg-background">
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={activeView === 'dashboard' ? `${filterType}-${searchQuery}` : (typeof activeView === 'string' ? `${activeView}-${searchQuery}` : `${activeView.id}-${searchQuery}`)}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -20 }}
+                  transition={{ duration: settings.enableAnimations ? (settings.animationSpeed === 'fast' ? 0.1 : settings.animationSpeed === 'slow' ? 0.5 : 0.2) : 0 }}
+                >
+                  {activeView === "fav-parts" ? (
+                    <FavPartsList 
+                      favParts={favParts} 
+                      mediaFiles={mediaFiles} 
+                      onPlayClip={handlePlayClip}
+                      settings={settings}
+                    />
+                  ) : (
+                    <MediaGrid
+                      mediaFiles={filteredMedia}
+                      layout={layout}
+                      settings={settings}
+                      onSelectMedia={handleSelectMedia}
+                      onToggleFavorite={handleToggleFavorite}
+                      onSuggestCategory={setMediaForSuggestion}
+                    />
+                  )}
+                </motion.div>
+              </AnimatePresence>
+            </div>
+        </>
+        )}
       </SidebarInset>
 
       <AnimatePresence>
@@ -447,8 +449,8 @@ export function Dashboard() {
           <ImageViewer
             mediaFiles={imageFiles}
             currentIndex={selectedImageIndex}
-            onClose={() => setSelectedMedia(null)}
             onIndexChange={handleImageViewerIndexChange}
+            onClose={() => setSelectedMedia(null)}
           />
         )}
       </AnimatePresence>
@@ -470,5 +472,3 @@ export function Dashboard() {
     </SidebarProvider>
   );
 }
-
-    

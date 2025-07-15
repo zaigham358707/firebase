@@ -6,7 +6,7 @@ export interface Category {
   count: number;
 }
 
-export type View = 'dashboard' | 'favorites' | 'fav-parts' | 'recent' | 'large-files' | 'duplicates' | 'untagged' | 'trending' | 'comparison' | Category | 'search';
+export type View = 'dashboard' | 'favorites' | 'fav-parts' | 'recent' | 'large-files' | 'duplicates' | 'untagged' | 'comparison' | Category | 'search';
 
 export interface MediaFile {
   id: string;
@@ -65,8 +65,12 @@ export interface VideoCellState {
   playbackRate: number;
   startTime: number;
   transform: {
+    scale: number;
     rotate: number;
     flipX: boolean;
+    skew: number;
+    translateX: number;
+    translateY: number;
   };
   aspectRatio: 'contain' | 'cover' | 'fill';
 }
@@ -76,5 +80,12 @@ export interface Snapshot {
     dataUrl: string;
     title: string;
     timestamp: number;
+}
+
+export interface GridStatePreset {
+    id: string;
+    name: string;
+    gridType: '1x1' | '2x1' | '1x2' | '2x2' | '3x2' | '3x3' | "4x3" | "4x4";
+    gridState: VideoCellState[];
 }
     
