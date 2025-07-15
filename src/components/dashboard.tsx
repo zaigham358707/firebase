@@ -18,10 +18,6 @@ import {
   Search,
   SlidersHorizontal,
   Upload,
-  Bell,
-  BarChart2,
-  Settings,
-  MoreVertical
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 
@@ -306,10 +302,6 @@ export function Dashboard() {
             <GridSettingsPopover settings={settings} setSettings={setSettings}>
                 <Button variant="ghost" size="icon"><SlidersHorizontal /></Button>
             </GridSettingsPopover>
-
-            <Button variant="ghost" size="icon"><Bell /></Button>
-            <Button variant="ghost" size="icon"><BarChart2 /></Button>
-            <Button variant="ghost" size="icon"><MoreVertical /></Button>
 
           </div>
         </SidebarHeader>
