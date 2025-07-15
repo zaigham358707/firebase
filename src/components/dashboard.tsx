@@ -40,6 +40,7 @@ import { FavPartsList } from "./fav-parts-list";
 import { VideoPlayer } from "./video-player";
 import { ImageViewer } from "./image-viewer";
 import { CategorySuggestion } from "./category-suggestion";
+import { SettingsDialog } from "./settings-dialog";
 
 type View = "dashboard" | "favorites" | "fav-parts" | Category | 'search';
 type FilterType = "all" | "video" | "image" | "audio" | "document" | "archive";
@@ -78,10 +79,12 @@ export function Dashboard() {
   const [selectedMedia, setSelectedMedia] = React.useState<MediaFile | null>(null);
   const [selectedClip, setSelectedClip] = React.useState<FavPart | null>(null);
   const [mediaForSuggestion, setMediaForSuggestion] = React.useState<MediaFile | null>(null);
+  const [isSettingsOpen, setIsSettingsOpen] = React.useState(false);
 
   const [searchQuery, setSearchQuery] = React.useState("");
   const [filterType, setFilterType] = React.useState<FilterType>("all");
   const [layout, setLayout] = React.useState<"grid" | "list">("grid");
+  const [cardSize, setCardSize] = React.useState<'small' | 'medium' | 'large'>('medium');
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   const handleSelectMedia = (media: MediaFile) => {
@@ -107,7 +110,10 @@ export function Dashboard() {
     if (!files) return;
 
     const newMediaFilesPromises = Array.from(files).map(async (file) => {
-        const fileType = file.type.startsWith('video') ? 'video' : file.type.startsWith('image') ? 'image' : 'audio';
+        let fileType: MediaFile['type'] = 'image';
+        if (file.type.startsWith('video')) fileType = 'video';
+        else if (file.type.startsWith('audio')) fileType = 'audio';
+
         const objectUrl = URL.createObjectURL(file);
 
         let thumbnailUrl = 'https://placehold.co/600x400.png';
@@ -228,7 +234,7 @@ export function Dashboard() {
 
             <Button variant="ghost" size="icon"><Bell /></Button>
             <Button variant="ghost" size="icon"><BarChart2 /></Button>
-            <Button variant="ghost" size="icon"><Settings /></Button>
+            <Button variant="ghost" size="icon" onClick={() => setIsSettingsOpen(true)}><Settings /></Button>
             <Button variant="ghost" size="icon"><MoreVertical /></Button>
 
           </div>
@@ -248,6 +254,7 @@ export function Dashboard() {
                 <MediaGrid
                   mediaFiles={filteredMedia}
                   layout={layout}
+                  cardSize={cardSize}
                   onSelectMedia={handleSelectMedia}
                   onToggleFavorite={handleToggleFavorite}
                   onSuggestCategory={setMediaForSuggestion}
@@ -282,6 +289,13 @@ export function Dashboard() {
           onApplyCategory={handleApplyCategory}
         />
       )}
+
+      <SettingsDialog
+        isOpen={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
+        cardSize={cardSize}
+        setCardSize={setCardSize}
+      />
     </SidebarProvider>
   );
 }

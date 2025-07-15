@@ -9,6 +9,7 @@ import { Frown } from "lucide-react";
 interface MediaGridProps {
   mediaFiles: MediaFile[];
   layout?: "grid" | "list";
+  cardSize?: 'small' | 'medium' | 'large';
   onSelectMedia: (media: MediaFile) => void;
   onToggleFavorite: (id: string) => void;
   onSuggestCategory: (media: MediaFile) => void;
@@ -17,6 +18,7 @@ interface MediaGridProps {
 export function MediaGrid({
   mediaFiles,
   layout = "grid",
+  cardSize = "medium",
   onSelectMedia,
   onToggleFavorite,
   onSuggestCategory,
@@ -31,12 +33,18 @@ export function MediaGrid({
     );
   }
 
+  const gridClasses = {
+    small: "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6",
+    medium: "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5",
+    large: "grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+  }
+
   return (
     <div
       className={cn(
         "transition-all duration-300",
         layout === "grid"
-          ? "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6"
+          ? `grid ${gridClasses[cardSize]} gap-6`
           : "flex flex-col gap-4"
       )}
     >
