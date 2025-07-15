@@ -29,17 +29,21 @@ export function FavPartsList({ favParts, mediaFiles, onSelectMedia }: FavPartsLi
       {favParts.map((part) => {
         const media = getMediaForPart(part);
         if (!media) return null;
+
+        const imageSrc = media.thumbnailUrl || 'https://placehold.co/600x400.png';
+        const isBlobUrl = imageSrc.startsWith('blob:');
         
         return (
           <Card key={part.id} className="group overflow-hidden">
             <CardHeader className="p-0 relative">
                <div className="aspect-video relative">
                     <Image
-                        src={media.thumbnailUrl || 'https://placehold.co/600x400.png'}
+                        src={imageSrc}
                         alt={media.title}
                         layout="fill"
                         objectFit="cover"
                         data-ai-hint="video thumbnail"
+                        unoptimized={isBlobUrl}
                     />
                     <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                          <Button size="icon" className="rounded-full w-16 h-16" onClick={() => onSelectMedia(media)}>

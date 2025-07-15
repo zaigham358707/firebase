@@ -23,6 +23,7 @@ import {
   List,
   Search,
   SlidersHorizontal,
+  Upload,
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 
@@ -35,7 +36,7 @@ import { VideoPlayer } from "./video-player";
 import { ImageViewer } from "./image-viewer";
 import { CategorySuggestion } from "./category-suggestion";
 
-type View = "dashboard" | "favorites" | "fav-parts" | Category | 'search';
+type View = "dashboard" | "favorites" | "fav-parts" | "scenes" | Category | 'search';
 
 export function Dashboard() {
   const [mediaFiles, setMediaFiles] = React.useState<MediaFile[]>(initialMedia);
@@ -49,6 +50,34 @@ export function Dashboard() {
   const [searchQuery, setSearchQuery] = React.useState("");
   const [filterType, setFilterType] = React.useState("all");
   const [layout, setLayout] = React.useState<"grid" | "list">("grid");
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+
+
+  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = event.target.files;
+    if (!files) return;
+
+    const newMediaFiles: MediaFile[] = Array.from(files).map(file => {
+      const fileType = file.type.startsWith('video') ? 'video' : file.type.startsWith('image') ? 'image' : 'audio';
+      const newMedia: MediaFile = {
+        id: `local-${Date.now()}-${file.name}`,
+        type: fileType,
+        title: file.name,
+        url: URL.createObjectURL(file),
+        thumbnailUrl: fileType !== 'audio' ? URL.createObjectURL(file) : undefined,
+        category: 'Uncategorized',
+        tags: ['new', 'local'],
+        isFavorite: false,
+        metadata: {
+          size: file.size,
+          createdAt: new Date().toISOString(),
+        },
+      };
+      return newMedia;
+    });
+
+    setMediaFiles(prev => [...prev, ...newMediaFiles]);
+  };
 
   const handleToggleFavorite = (id: string) => {
     setMediaFiles((prev) =>
@@ -93,6 +122,7 @@ export function Dashboard() {
     if (activeView === "dashboard") return "Dashboard";
     if (activeView === "favorites") return "Favorites";
     if (activeView === "fav-parts") return "Favorite Parts";
+    if (activeView === "scenes") return "Scenes";
     if (searchQuery) return `Search results for "${searchQuery}"`;
     if (typeof activeView === "object" && "name" in activeView) return activeView.name;
     return "MediaVerse";
@@ -125,6 +155,18 @@ export function Dashboard() {
                 <SelectItem value="audio">Audio</SelectItem>
               </SelectContent>
             </Select>
+            <Button variant="outline" onClick={() => fileInputRef.current?.click()}>
+              <Upload className="h-4 w-4 mr-2"/>
+              Upload
+            </Button>
+            <input
+                type="file"
+                ref={fileInputRef}
+                onChange={handleFileUpload}
+                className="hidden"
+                multiple
+                accept="video/*,image/*,audio/*"
+            />
             <div className="hidden md:flex items-center gap-1 rounded-md bg-muted p-1">
                 <Button variant={layout === 'grid' ? 'secondary' : 'ghost'} size="icon" onClick={() => setLayout('grid')}>
                     <LayoutGrid className="h-4 w-4"/>
@@ -146,6 +188,11 @@ export function Dashboard() {
             >
               {activeView === "fav-parts" ? (
                 <FavPartsList favParts={favParts} mediaFiles={mediaFiles} onSelectMedia={setSelectedMedia}/>
+              ) : activeView === "scenes" ? (
+                 <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
+                    <h2 className="text-2xl font-semibold">Scenes Coming Soon</h2>
+                    <p>This section will contain scenes from your media.</p>
+                </div>
               ) : (
                 <MediaGrid
                   mediaFiles={filteredMedia}

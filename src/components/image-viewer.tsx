@@ -21,6 +21,8 @@ export function ImageViewer({ media, onClose }: ImageViewerProps) {
   const [rotation, setRotation] = React.useState(0);
   const [showInfo, setShowInfo] = React.useState(true);
 
+  const isBlobUrl = media.url.startsWith('blob:');
+
   return (
     <Dialog open={true} onOpenChange={onClose}>
       <DialogContent className="p-0 border-0 max-w-6xl w-full h-[90vh] bg-background flex overflow-hidden">
@@ -44,6 +46,7 @@ export function ImageViewer({ media, onClose }: ImageViewerProps) {
                     style={{objectFit:"contain"}}
                     className="max-w-full max-h-full"
                     data-ai-hint="media photo"
+                    unoptimized={isBlobUrl}
                 />
             </motion.div>
             <div className="absolute top-4 right-4 z-10">
@@ -74,7 +77,7 @@ export function ImageViewer({ media, onClose }: ImageViewerProps) {
                         <h3 className="font-semibold mb-2">Metadata</h3>
                         <div className="text-sm space-y-1 text-muted-foreground">
                             <p><strong>Category:</strong> {media.category}</p>
-                            <p><strong>Resolution:</strong> {media.metadata.resolution}</p>
+                            {media.metadata.resolution && <p><strong>Resolution:</strong> {media.metadata.resolution}</p>}
                             <p><strong>Size:</strong> {(media.metadata.size / 1024 / 1024).toFixed(2)} MB</p>
                             <p><strong>Created:</strong> {format(new Date(media.metadata.createdAt), "PPP")}</p>
                         </div>
@@ -84,7 +87,7 @@ export function ImageViewer({ media, onClose }: ImageViewerProps) {
                         <h3 className="font-semibold mb-2">Tags</h3>
                         <div className="flex flex-wrap gap-2">
                             {media.tags.map(tag => (
-                                <span key={tag} className="text-xs bg-primary/10 text-primary-foreground-on-primary-soft px-2 py-1 rounded-full">{tag}</span>
+                                <span key={tag} className="text-xs bg-primary/10 text-primary px-2 py-1 rounded-full">{tag}</span>
                             ))}
                         </div>
                     </div>

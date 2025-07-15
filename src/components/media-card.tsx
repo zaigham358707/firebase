@@ -56,17 +56,22 @@ export function MediaCard({
     }
   }
 
+  // Use a placeholder if thumbnailUrl is not available
+  const imageSrc = thumbnailUrl || 'https://placehold.co/600x400.png';
+  const isBlobUrl = imageSrc.startsWith('blob:');
+
   if (layout === 'list') {
     return (
         <div onClick={handleSelect} className="flex items-center p-2 rounded-lg hover:bg-muted cursor-pointer transition-colors">
             <div className="relative w-24 h-16 flex-shrink-0 mr-4">
                 <Image
-                    src={thumbnailUrl || 'https://placehold.co/600x400.png'}
+                    src={imageSrc}
                     alt={title}
                     layout="fill"
                     objectFit="cover"
                     className="rounded-md"
                     data-ai-hint="media thumbnail"
+                    unoptimized={isBlobUrl}
                 />
             </div>
             <div className="flex-grow">
@@ -96,12 +101,13 @@ export function MediaCard({
       <CardHeader className="p-0 relative">
         <div className="aspect-video relative">
           <Image
-            src={thumbnailUrl || "https://placehold.co/600x400.png"}
+            src={imageSrc}
             alt={title}
             layout="fill"
             objectFit="cover"
             className="transition-transform duration-300 group-hover:scale-105"
             data-ai-hint="media thumbnail"
+            unoptimized={isBlobUrl}
           />
           <div className="absolute top-2 right-2 flex gap-2" data-no-select="true">
             <Button

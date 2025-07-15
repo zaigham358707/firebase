@@ -18,11 +18,11 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { MediaVerseLogo } from "./media-verse-logo";
-import { Home, Star, Film, Folder, Settings } from "lucide-react";
+import { Home, Star, Film, Folder, Settings, Clapperboard } from "lucide-react";
 import type { Category } from "@/types";
 import { Button } from "./ui/button";
 
-type View = "dashboard" | "favorites" | "fav-parts" | Category | 'search';
+type View = "dashboard" | "favorites" | "fav-parts" | "scenes" | Category | 'search';
 
 interface MediaVerseSidebarProps {
   activeView: View;
@@ -77,6 +77,16 @@ export function MediaVerseSidebar({
             >
               <Star />
               <span>Favorites</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              onClick={() => setActiveView("scenes")}
+              isActive={isViewActive("scenes")}
+              tooltip="Scenes"
+            >
+              <Clapperboard />
+              <span>Scenes</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
