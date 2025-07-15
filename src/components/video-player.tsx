@@ -430,12 +430,12 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
   };
 
   const feedbackIconMap: Record<FeedbackIconType, React.ReactNode> = {
-    play: <Play className="w-16 h-16 fill-white" />,
-    pause: <Pause className="w-16 h-16 fill-white" />,
-    seekForward: <SkipForward className="w-16 h-16 fill-white" />,
-    seekBackward: <SkipBack className="w-16 h-16 fill-white" />,
-    volumeUp: <Volume2 className="w-16 h-16" />,
-    volumeDown: <Volume1 className="w-16 h-16" />,
+    play: <Play className="w-12 h-12 fill-white" />,
+    pause: <Pause className="w-12 h-12 fill-white" />,
+    seekForward: <SkipForward className="w-12 h-12 fill-white" />,
+    seekBackward: <SkipBack className="w-12 h-12 fill-white" />,
+    volumeUp: <Volume2 className="w-12 h-12" />,
+    volumeDown: <Volume1 className="w-12 h-12" />,
   };
   
   const clipStartPercent = clip ? (clip.startTime / duration) * 100 : 0;
@@ -483,7 +483,7 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 1.5 }}
                   transition={{ duration: 0.2 }}
-                  className="absolute inset-0 flex items-center justify-center pointer-events-none text-white"
+                  className="absolute top-8 left-8 flex items-center justify-center pointer-events-none text-white"
                 >
                   <div className="bg-black/40 p-4 rounded-full">
                     {feedbackIconMap[feedbackIcon]}

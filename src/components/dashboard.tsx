@@ -24,7 +24,8 @@ import {
   Music,
   FileText,
   Archive,
-  ArrowUpDown
+  ArrowUpDown,
+  Filter
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
@@ -138,6 +139,13 @@ const sortOptions = [
     { value: 'title-desc', label: 'Title (Z-A)' },
     { value: 'size-desc', label: 'Size (Largest)' },
     { value: 'size-asc', label: 'Size (Smallest)' },
+];
+
+const filterOptions = [
+    { value: 'all', label: 'All Types' },
+    { value: 'video', label: 'Video', icon: Video },
+    { value: 'image', label: 'Image', icon: ImageIcon },
+    { value: 'audio', label: 'Audio', icon: Music },
 ];
 
 export function Dashboard() {
@@ -450,13 +458,24 @@ export function Dashboard() {
                         <Input type="search" placeholder="Search files..." className="pl-9 bg-background focus:border-primary transition-colors" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
                     </div>
 
-                    <div className="items-center gap-1 rounded-md bg-muted p-1 hidden lg:flex">
-                        <Button variant={filterType === 'all' ? 'secondary' : 'ghost'} size="sm" className="px-3" onClick={() => setFilterType('all')}>All</Button>
-                        <Button variant={filterType === 'video' ? 'secondary' : 'ghost'} size="sm" onClick={() => setFilterType('video')}><Video className="w-4 h-4 mr-2"/>Video</Button>
-                        <Button variant={filterType === 'image' ? 'secondary' : 'ghost'} size="sm" onClick={() => setFilterType('image')}><ImageIcon className="w-4 h-4 mr-2"/>Image</Button>
-                        <Button variant={filterType === 'audio' ? 'secondary' : 'ghost'} size="sm" onClick={() => setFilterType('audio')}><Music className="w-4 h-4 mr-2"/>Audio</Button>
-                    </div>
-
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="outline">
+                                <Filter className="w-4 h-4 mr-2"/>
+                                {filterOptions.find(o => o.value === filterType)?.label || 'Filter By'}
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent>
+                            <DropdownMenuRadioGroup value={filterType} onValueChange={(v) => setFilterType(v as typeof filterType)}>
+                                {filterOptions.map(option => (
+                                    <DropdownMenuRadioItem key={option.value} value={option.value}>
+                                        {option.label}
+                                    </DropdownMenuRadioItem>
+                                ))}
+                            </DropdownMenuRadioGroup>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                    
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                             <Button variant="outline">
