@@ -319,7 +319,7 @@ export function Dashboard() {
     return "MediaVerse";
   };
   
-  const isFilteredView = activeView !== 'dashboard' || filterType !== 'all';
+  const isFilteredView = activeView !== 'dashboard' || filterType !== 'all' || searchQuery !== '';
 
   React.useEffect(() => {
     document.documentElement.className = settings.theme;

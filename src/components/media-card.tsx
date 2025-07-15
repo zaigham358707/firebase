@@ -58,9 +58,11 @@ export function MediaCard({
   const { id, type, title, isFavorite, category } = media;
 
   const handleSelect = (e: React.MouseEvent) => {
-    if (!(e.target instanceof Element && e.target.closest('[data-no-select="true"]'))) {
-        onSelectMedia(media);
+    // Prevent card click from firing when the favorite button is clicked.
+    if (e.target instanceof Element && e.target.closest('[data-no-select="true"]')) {
+      return;
     }
+    onSelectMedia(media);
   }
 
   const imageSrc = media.thumbnailUrl || 'https://placehold.co/600x400.png';
