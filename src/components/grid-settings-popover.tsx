@@ -112,6 +112,10 @@ export function GridSettingsPopover({ children, settings, setSettings }: GridSet
                         <SelectItem value="size-asc">Size (Smallest)</SelectItem>
                         <SelectItem value="rating-desc">Rating (Highest)</SelectItem>
                         <SelectItem value="rating-asc">Rating (Lowest)</SelectItem>
+                        <SelectItem value="duration-desc">Duration (Longest)</SelectItem>
+                        <SelectItem value="duration-asc">Duration (Shortest)</SelectItem>
+                        <SelectItem value="resolution-desc">Resolution (Highest)</SelectItem>
+                        <SelectItem value="resolution-asc">Resolution (Lowest)</SelectItem>
                     </SelectContent>
                 </Select>
             </SettingItem>

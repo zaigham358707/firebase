@@ -493,7 +493,7 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 1.5 }}
                   transition={{ duration: 0.2 }}
-                  className="absolute top-8 left-8 flex items-center justify-center pointer-events-none text-white"
+                  className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center pointer-events-none text-white"
                 >
                   <div className="bg-black/40 p-4 rounded-full">
                     {feedbackIconMap[feedbackIcon]}
