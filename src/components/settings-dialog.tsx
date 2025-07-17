@@ -18,7 +18,6 @@ import { Separator } from "./ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "./ui/scroll-area";
 import type { AppSettings } from "@/types";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 
 
 interface SettingsDialogProps {
@@ -108,9 +107,10 @@ export function SettingsDialog({
                             <SwitchWithLabel checked={settings.showResolution} onCheckedChange={(val) => handleSettingChange('showResolution', val)}>Show Resolution</SwitchWithLabel>
                              <SwitchWithLabel checked={settings.showCategory} onCheckedChange={(val) => handleSettingChange('showCategory', val)}>Show Category</SwitchWithLabel>
                             <SwitchWithLabel checked={settings.showFavoriteIcon} onCheckedChange={(val) => handleSettingChange('showFavoriteIcon', val)}>Show Favorite Heart</SwitchWithLabel>
+                            <SwitchWithLabel checked={settings.showRating} onCheckedChange={(val) => handleSettingChange('showRating', val)}>Show Star Rating</SwitchWithLabel>
                         </div>
                     </SettingSection>
-                </TabsContent>
+                 </TabsContent>
                  <TabsContent value="advanced" className="space-y-6">
                     <SettingSection title="Data Management">
                         <SettingItem label="Clear Local Media" description="This will remove all uploaded files and clips. This action is irreversible.">

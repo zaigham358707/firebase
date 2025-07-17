@@ -101,7 +101,7 @@ export function ImageViewer({ mediaFiles, currentIndex, onIndexChange, onClose }
       >
         <motion.div 
             className="relative"
-            animate={{ scale, rotate: rotation }}
+            animate={{ scale, rotation }}
             transition={{ type: "spring", stiffness: 300, damping: 30 }}
         >
             <Image
@@ -131,6 +131,11 @@ export function ImageViewer({ mediaFiles, currentIndex, onIndexChange, onClose }
                     </Button>
                 </div>
 
+                <div className="absolute top-4 left-4 text-white bg-black/30 backdrop-blur-sm rounded-lg p-2 pointer-events-auto">
+                   <h3 className="font-bold">{media.title}</h3>
+                   <p className="text-sm opacity-80">{currentIndex + 1} / {mediaFiles.length}</p>
+                </div>
+
                 <div className="absolute inset-y-0 left-0 w-1/5 group pointer-events-auto cursor-pointer flex items-center" onClick={(e) => { e.stopPropagation(); navigate('prev'); }}>
                     <Button variant="ghost" size="icon" className="ml-4 text-white bg-black/30 hover:bg-black/60 rounded-full h-12 w-12 opacity-0 group-hover:opacity-100 transition-opacity">
                         <ChevronLeft className="w-8 h-8"/>
@@ -144,11 +149,13 @@ export function ImageViewer({ mediaFiles, currentIndex, onIndexChange, onClose }
 
 
                 <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 bg-black/50 backdrop-blur-sm rounded-full p-2 flex items-center gap-2 shadow-lg pointer-events-auto">
+                    <Button variant="ghost" size="icon" onClick={() => navigate('prev')} className="text-white hover:text-white hover:bg-white/20"><ChevronLeft /></Button>
                     <Button variant="ghost" size="icon" onClick={() => setScale(s => s * 1.2)} className="text-white hover:text-white hover:bg-white/20"><ZoomIn /></Button>
                     <Button variant="ghost" size="icon" onClick={() => setScale(s => s / 1.2)} className="text-white hover:text-white hover:bg-white/20"><ZoomOut /></Button>
                     <Button variant="ghost" size="icon" onClick={() => setRotation(r => r + 90)} className="text-white hover:text-white hover:bg-white/20"><RotateCw /></Button>
                     <div className="w-px h-6 bg-white/30 mx-2" />
                     <Button variant={showInfo ? 'secondary': 'ghost'} size="icon" onClick={() => setShowInfo(s => !s)} className="text-white hover:text-white hover:bg-white/20"><Info /></Button>
+                    <Button variant="ghost" size="icon" onClick={() => navigate('next')} className="text-white hover:text-white hover:bg-white/20"><ChevronRight /></Button>
                 </div>
             </motion.div>
         )}

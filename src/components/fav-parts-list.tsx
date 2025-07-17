@@ -3,7 +3,7 @@
 
 import type { FavPart, MediaFile, AppSettings } from "@/types";
 import { ClipCard } from "./clip-card";
-import { Frown } from "lucide-react";
+import { Film } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface FavPartsListProps {
@@ -16,10 +16,14 @@ interface FavPartsListProps {
 export function FavPartsList({ favParts, mediaFiles, onPlayClip, settings }: FavPartsListProps) {
   if (favParts.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center h-[60vh] text-muted-foreground">
-        <Frown className="w-16 h-16 mb-4" />
-        <h2 className="text-2xl font-semibold">No favorite clips yet</h2>
-        <p>Mark clips in the video player to save them here.</p>
+      <div className="flex flex-col items-center justify-center h-[60vh] text-muted-foreground gap-4">
+        <div className="p-6 rounded-full bg-muted">
+          <Film className="w-16 h-16" />
+        </div>
+        <div className="text-center">
+          <h2 className="text-2xl font-semibold">No Favorite Clips Yet</h2>
+          <p>Mark clips in the video player to save them here.</p>
+        </div>
       </div>
     );
   }

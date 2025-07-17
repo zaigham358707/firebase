@@ -2,10 +2,11 @@
 "use client";
 
 import Image from "next/image";
+import * as React from "react";
 import { Card, CardContent, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import type { MediaFile, AppSettings, FavPart } from "@/types";
+import type { MediaFile, AppSettings } from "@/types";
 import {
   MoreVertical,
   Video,
@@ -20,25 +21,35 @@ import {
   Tag,
   Calendar,
   Scaling,
-  Clapperboard,
   HardDrive,
-  Folder
+  Folder,
+  Edit2,
+  Trash2,
+  Share2
 } from "lucide-react";
 import { Button } from "./ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "./ui/dropdown-menu";
+import { Checkbox } from "./ui/checkbox";
+import { Input } from "./ui/input";
 
 interface MediaCardProps {
   media: MediaFile;
   layout?: "grid" | "list";
   settings: AppSettings;
   onSelectMedia: (media: MediaFile) => void;
-  onToggleFavorite: (id: string) => void;
+  onToggleFavorite: (id: string, e?: React.MouseEvent) => void;
   onSuggestCategory: (media: MediaFile) => void;
-  onPlayClip?: (clip: FavPart) => void;
+  onRatingChange: (id: string, rating: number, e?: React.MouseEvent) => void;
+  onTitleChange: (id: string, newTitle: string) => void;
+  isSelectionMode: boolean;
+  selectedFileIds: Set<string>;
+  onToggleSelection: (id: string) => void;
 }
 
 const getResolutionTier = (resolution?: string) => {
     if (!resolution) return { tier: 'N/A', class: '' };
     const height = parseInt(resolution.split('x')[1]);
+    if (isNaN(height)) return { tier: 'N/A', class: '' };
     if (height <= 144) return { tier: '144p', class: 'bg-red-900/70 border-red-700/70 text-red-200' };
     if (height <= 360) return { tier: '360p', class: 'bg-yellow-900/70 border-yellow-700/70 text-yellow-200' };
     if (height <= 480) return { tier: '480p', class: 'bg-yellow-800/70 border-yellow-600/70 text-yellow-100' };
@@ -55,11 +66,18 @@ export function MediaCard({
   settings,
   onSelectMedia,
   onToggleFavorite,
+  onRatingChange,
+  onTitleChange,
+  isSelectionMode,
+  selectedFileIds,
+  onToggleSelection
 }: MediaCardProps) {
-  const { id, type, title, isFavorite, category } = media;
+  const { id, type, title, isFavorite, category, rating = 0 } = media;
+  const [isEditingTitle, setIsEditingTitle] = React.useState(false);
+  const [newTitle, setNewTitle] = React.useState(title);
+  const inputRef = React.useRef<HTMLInputElement>(null);
 
   const handleSelect = (e: React.MouseEvent) => {
-    // Prevent card click from firing when the favorite button is clicked.
     if (e.target instanceof Element && e.target.closest('[data-no-select="true"]')) {
       return;
     }
@@ -67,7 +85,6 @@ export function MediaCard({
   }
 
   const imageSrc = media.thumbnailUrl || 'https://placehold.co/600x400.png';
-  const isBlobUrl = imageSrc.startsWith('blob:') || imageSrc.startsWith('data:');
   const isPlaceholder = imageSrc.includes('placehold.co');
 
   const cardStyleClasses = {
@@ -88,6 +105,31 @@ export function MediaCard({
     slow: 'duration-500',
   }[settings.animationSpeed];
 
+  React.useEffect(() => {
+    if (isEditingTitle && inputRef.current) {
+      inputRef.current.focus();
+      inputRef.current.select();
+    }
+  }, [isEditingTitle]);
+
+  const handleTitleBlur = () => {
+    if (newTitle.trim() && newTitle !== title) {
+      onTitleChange(id, newTitle.trim());
+    }
+    setIsEditingTitle(false);
+  };
+
+  const handleTitleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      handleTitleBlur();
+    }
+    if (e.key === 'Escape') {
+      setNewTitle(title);
+      setIsEditingTitle(false);
+    }
+  };
+
+
   if (layout === 'list') {
     // List layout can be implemented here based on the new design if needed
     return (
@@ -98,15 +140,17 @@ export function MediaCard({
   }
 
   const resolutionInfo = getResolutionTier(media.metadata.resolution);
+  const isSelected = selectedFileIds.has(id);
 
   return (
     <Card
       onClick={handleSelect}
       className={cn(
-        "overflow-hidden h-full flex flex-col group bg-card",
-        settings.enableAnimations && [hoverEffectClasses[settings.hoverEffect], animationSpeedClass],
+        "overflow-hidden h-full flex flex-col group bg-card transition-all",
+        !isSelectionMode && settings.enableAnimations && [hoverEffectClasses[settings.hoverEffect], animationSpeedClass],
         cardStyleClasses[settings.cardStyle],
-        'cursor-pointer'
+        isSelectionMode ? 'cursor-pointer' : 'cursor-pointer',
+        isSelected && 'ring-2 ring-primary border-primary'
       )}
     >
       <div className="relative">
@@ -118,26 +162,37 @@ export function MediaCard({
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
             className={cn(
               'object-cover',
-              settings.enableAnimations && 'transition-transform',
+              !isSelectionMode && settings.enableAnimations && 'transition-transform',
               animationSpeedClass,
-               settings.hoverEffect === 'scale' && 'group-hover:scale-110',
-               settings.thumbnailFit === 'contain' && 'object-contain'
+               !isSelectionMode && settings.hoverEffect === 'scale' && 'group-hover:scale-110',
+               settings.thumbnailFit === 'contain' && 'object-contain',
+               isSelectionMode && 'opacity-60'
             )}
             data-ai-hint="media thumbnail"
-            unoptimized={isBlobUrl}
+            unoptimized={!isPlaceholder}
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-70 group-hover:opacity-100" />
             
-          <div className="absolute top-2 left-2" data-no-select="true">
-              <Badge variant="secondary" className="bg-black/50 text-white border-none text-xs">
-                {type === 'video' && <Video className="w-3 h-3 mr-1.5"/>}
-                {type === 'image' && <ImageIcon className="w-3 h-3 mr-1.5"/>}
-                {type === 'audio' && <Music className="w-3 h-3 mr-1.5"/>}
-                {type === 'document' && <FileText className="w-3 h-3 mr-1.5"/>}
-                {type === 'archive' && <Archive className="w-3 h-3 mr-1.5"/>}
-                {type.toUpperCase()}
-              </Badge>
-          </div>
+          {isSelectionMode ? (
+             <div className="absolute top-2 left-2" data-no-select>
+              <Checkbox
+                checked={isSelected}
+                onCheckedChange={() => onToggleSelection(id)}
+                className="h-5 w-5 bg-background border-primary"
+              />
+            </div>
+          ) : (
+            <>
+            <div className="absolute top-2 left-2" data-no-select="true">
+                <Badge variant="secondary" className="bg-black/50 text-white border-none text-xs">
+                  {type === 'video' && <Video className="w-3 h-3 mr-1.5"/>}
+                  {type === 'image' && <ImageIcon className="w-3 h-3 mr-1.5"/>}
+                  {type === 'audio' && <Music className="w-3 h-3 mr-1.5"/>}
+                  {type === 'document' && <FileText className="w-3 h-3 mr-1.5"/>}
+                  {type === 'archive' && <Archive className="w-3 h-3 mr-1.5"/>}
+                  {type.toUpperCase()}
+                </Badge>
+            </div>
           
            <div className="absolute bottom-2 left-2 space-x-2" data-no-select="true">
              {settings.showDuration && media.metadata.duration && (
@@ -152,34 +207,70 @@ export function MediaCard({
              )}
            </div>
           
-          <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity" data-no-select>
-              <Button size="icon" className="rounded-full w-14 h-14 bg-white/20 backdrop-blur-sm text-white hover:bg-white/30" onClick={(e) => {e.stopPropagation(); onSelectMedia(media)}}>
-                  {type === 'image' ? <Eye className="w-7 h-7 text-white" /> : <Play className="w-7 h-7 fill-white"/>}
-              </Button>
-          </div>
+            <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity" data-no-select>
+                <Button size="icon" className="rounded-full w-14 h-14 bg-white/20 backdrop-blur-sm text-white hover:bg-white/30" onClick={(e) => {e.stopPropagation(); onSelectMedia(media)}}>
+                    {type === 'image' ? <Eye className="w-7 h-7 text-white" /> : <Play className="w-7 h-7 fill-white"/>}
+                </Button>
+            </div>
+            </>
+          )}
 
         </div>
       </div>
       <CardContent className="p-3 flex-grow flex flex-col">
           <div className="flex justify-between items-start gap-2">
-            <CardTitle className="text-sm font-medium leading-tight truncate flex-grow">
-                {title}
-            </CardTitle>
-            {settings.showFavoriteIcon && (
-              <Button
-                variant="ghost"
-                size="icon"
-                data-no-select="true"
-                onClick={(e) => { e.stopPropagation(); onToggleFavorite(id); }}
-                className={cn(
-                    "h-6 w-6 flex-shrink-0 text-muted-foreground hover:text-red-500",
-                    isFavorite && "text-red-500"
-                )}
-              >
-                <Heart className={cn("h-4 w-4", isFavorite && "fill-current")} />
-              </Button>
+            {isEditingTitle ? (
+              <Input
+                ref={inputRef}
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+                onBlur={handleTitleBlur}
+                onKeyDown={handleTitleKeyDown}
+                className="h-7 text-sm p-1 -m-1"
+                data-no-select
+              />
+            ) : (
+              <CardTitle className="text-sm font-medium leading-tight truncate flex-grow" onDoubleClick={() => setIsEditingTitle(true)}>
+                  {title}
+              </CardTitle>
             )}
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" data-no-select="true" className="h-6 w-6 flex-shrink-0 text-muted-foreground hover:text-foreground">
+                  <MoreVertical className="h-4 w-4"/>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+                  <DropdownMenuItem onClick={() => onToggleFavorite(id)}>
+                      <Heart className={cn("mr-2 h-4 w-4", isFavorite && "fill-current text-red-500")}/>
+                      <span>{isFavorite ? 'Unfavorite' : 'Favorite'}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setIsEditingTitle(true)}><Edit2 className="mr-2 h-4 w-4"/>Rename</DropdownMenuItem>
+                  <DropdownMenuItem><Share2 className="mr-2 h-4 w-4"/>Share</DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem className="text-destructive focus:text-destructive">
+                      <Trash2 className="mr-2 h-4 w-4"/>
+                      <span>Delete</span>
+                  </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+
           </div>
+          {settings.showRating && (
+            <div className="flex items-center gap-0.5 mt-1" data-no-select="true">
+              {[1, 2, 3, 4, 5].map(star => (
+                <Star
+                  key={star}
+                  className={cn(
+                    "w-4 h-4 cursor-pointer text-muted-foreground hover:text-yellow-400 transition-colors",
+                    rating >= star && "text-yellow-500 fill-yellow-500"
+                  )}
+                  onClick={(e) => onRatingChange(id, star, e)}
+                />
+              ))}
+            </div>
+          )}
           <div className="flex-grow mt-1.5 space-y-1.5 text-xs text-muted-foreground">
             {settings.showCategory && category !== 'Uncategorized' && (
                 <div className="flex items-center gap-1.5">

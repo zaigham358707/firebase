@@ -8,7 +8,6 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "./ui/separator";
 import type { AppSettings } from "@/types";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
-import { Checkbox } from "./ui/checkbox";
 import { Switch } from "./ui/switch";
 
 interface GridSettingsPopoverProps {
@@ -95,6 +94,7 @@ export function GridSettingsPopover({ children, settings, setSettings }: GridSet
                     <SwitchWithLabel checked={settings.showResolution} onCheckedChange={(val) => handleSettingChange('showResolution', val)}>Show Resolution</SwitchWithLabel>
                     <SwitchWithLabel checked={settings.showDuration} onCheckedChange={(val) => handleSettingChange('showDuration', val)}>Show Duration</SwitchWithLabel>
                     <SwitchWithLabel checked={settings.showCategory} onCheckedChange={(val) => handleSettingChange('showCategory', val)}>Show Category</SwitchWithLabel>
+                    <SwitchWithLabel checked={settings.showRating} onCheckedChange={(val) => handleSettingChange('showRating', val)}>Show Rating</SwitchWithLabel>
                 </div>
             </div>
             <Separator />
@@ -108,8 +108,10 @@ export function GridSettingsPopover({ children, settings, setSettings }: GridSet
                         <SelectItem value="createdAt-asc">Oldest First</SelectItem>
                         <SelectItem value="title-asc">Title (A-Z)</SelectItem>
                         <SelectItem value="title-desc">Title (Z-A)</SelectItem>
-                        <SelectItem value="size-desc">Size (Largest First)</SelectItem>
-                        <SelectItem value="size-asc">Size (Smallest First)</SelectItem>
+                        <SelectItem value="size-desc">Size (Largest)</SelectItem>
+                        <SelectItem value="size-asc">Size (Smallest)</SelectItem>
+                        <SelectItem value="rating-desc">Rating (Highest)</SelectItem>
+                        <SelectItem value="rating-asc">Rating (Lowest)</SelectItem>
                     </SelectContent>
                 </Select>
             </SettingItem>

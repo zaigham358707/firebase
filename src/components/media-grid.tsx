@@ -12,8 +12,13 @@ interface MediaGridProps {
   layout?: "grid" | "list";
   settings: AppSettings;
   onSelectMedia: (media: MediaFile) => void;
-  onToggleFavorite: (id: string) => void;
+  onToggleFavorite: (id: string, e?: React.MouseEvent) => void;
   onSuggestCategory: (media: MediaFile) => void;
+  onRatingChange: (id: string, rating: number, e?: React.MouseEvent) => void;
+  onTitleChange: (id: string, newTitle: string) => void;
+  isSelectionMode: boolean;
+  selectedFileIds: Set<string>;
+  onToggleSelection: (id: string) => void;
 }
 
 export function MediaGrid({
@@ -23,13 +28,22 @@ export function MediaGrid({
   onSelectMedia,
   onToggleFavorite,
   onSuggestCategory,
+  onRatingChange,
+  onTitleChange,
+  isSelectionMode,
+  selectedFileIds,
+  onToggleSelection
 }: MediaGridProps) {
   if (mediaFiles.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center h-[60vh] text-muted-foreground">
-        <Frown className="w-16 h-16 mb-4" />
-        <h2 className="text-2xl font-semibold">No media found</h2>
-        <p>Try adjusting your filters or upload some new files.</p>
+      <div className="flex flex-col items-center justify-center h-[60vh] text-muted-foreground gap-4">
+        <div className="p-6 rounded-full bg-muted">
+          <Frown className="w-16 h-16" />
+        </div>
+        <div className="text-center">
+          <h2 className="text-2xl font-semibold">No Media Found</h2>
+          <p>Try adjusting your filters or upload some new files.</p>
+        </div>
       </div>
     );
   }
@@ -71,6 +85,11 @@ export function MediaGrid({
             onSelectMedia={onSelectMedia}
             onToggleFavorite={onToggleFavorite}
             onSuggestCategory={onSuggestCategory}
+            onRatingChange={onRatingChange}
+            onTitleChange={onTitleChange}
+            isSelectionMode={isSelectionMode}
+            selectedFileIds={selectedFileIds}
+            onToggleSelection={onToggleSelection}
           />
         </motion.div>
       ))}

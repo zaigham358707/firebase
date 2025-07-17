@@ -25,7 +25,12 @@ import {
   FileText,
   Archive,
   ArrowUpDown,
-  Filter
+  Filter,
+  CheckSquare,
+  BadgePlus,
+  Trash2,
+  Star,
+  Folder
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
@@ -40,8 +45,10 @@ import { SettingsDialog } from "./settings-dialog";
 import { GridSettingsPopover } from "./grid-settings-popover";
 import { GridPlayer } from "./grid-player";
 import { UploadProgress } from "./upload-progress";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, DropdownMenuItem, DropdownMenuSeparator } from "./ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "./ui/alert-dialog";
+import { ManageTagsDialog } from "./manage-tags-dialog";
 
 async function generateVideoThumbnail(
   file: File,
@@ -71,10 +78,9 @@ async function generateVideoThumbnail(
             const canvas = document.createElement('canvas');
             const resolution = `${video.videoWidth}x${video.videoHeight}`;
 
-            // If video has no dimensions, it's likely an audio file or corrupt.
             if (video.videoWidth === 0 || video.videoHeight === 0) {
                  resolve({ 
-                    thumbnailUrl: 'https://placehold.co/600x400.png',
+                    thumbnailUrl: '', // Will be handled by the card
                     resolution: 'N/A',
                     duration: video.duration || 0
                  });
@@ -89,14 +95,15 @@ async function generateVideoThumbnail(
             if (ctx) {
                 ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
                 onProgress(90);
+                // Return as data URL for localStorage persistence
                 resolve({
-                    thumbnailUrl: canvas.toDataURL('image/jpeg'),
+                    thumbnailUrl: canvas.toDataURL('image/jpeg', 0.8), 
                     resolution,
                     duration: video.duration
                 });
             } else {
                  resolve({ 
-                    thumbnailUrl: 'https://placehold.co/600x400.png',
+                    thumbnailUrl: '',
                     resolution: 'N/A',
                     duration: video.duration || 0
                  });
@@ -130,6 +137,7 @@ const defaultSettings: AppSettings = {
     enableAnimations: true,
     defaultSort: 'createdAt-desc',
     thumbnailFit: 'cover',
+    showRating: true,
 };
 
 const sortOptions = [
@@ -139,6 +147,8 @@ const sortOptions = [
     { value: 'title-desc', label: 'Title (Z-A)' },
     { value: 'size-desc', label: 'Size (Largest)' },
     { value: 'size-asc', label: 'Size (Smallest)' },
+    { value: 'rating-desc', label: 'Rating (Highest)' },
+    { value: 'rating-asc', label: 'Rating (Lowest)' },
 ];
 
 const filterOptions = [
@@ -169,8 +179,18 @@ export function Dashboard() {
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
+  const [isSelectionMode, setIsSelectionMode] = React.useState(false);
+  const [selectedFileIds, setSelectedFileIds] = React.useState<Set<string>>(new Set());
+  const [showDeleteConfirm, setShowDeleteConfirm] = React.useState(false);
+  const [isTagsDialogOpen, setIsTagsDialogOpen] = React.useState(false);
+
+
   const handleSelectMedia = (media: MediaFile) => {
-    // Check if the URL is a blob URL that might have been invalidated
+    if (isSelectionMode) {
+      handleToggleSelection(media.id);
+      return;
+    }
+
     if (media.url.startsWith('blob:') && !media.isLocal) {
         toast({
             variant: "destructive",
@@ -238,7 +258,7 @@ export function Dashboard() {
         updateProgress(5, 'analyzing');
 
         let fileType: MediaFile['type'] = 'document';
-        let thumbnailUrl = 'https://placehold.co/400x400.png';
+        let thumbnailUrl = '';
         let resolution;
         let duration;
 
@@ -254,7 +274,11 @@ export function Dashboard() {
             updateProgress(100, 'complete');
         } else if (file.type.startsWith('image')) {
             fileType = 'image';
-            thumbnailUrl = URL.createObjectURL(file);
+            thumbnailUrl = await new Promise(resolve => {
+                const reader = new FileReader();
+                reader.onload = e => resolve(e.target?.result as string);
+                reader.readAsDataURL(file);
+            });
             updateProgress(100, 'complete');
         } else if (file.name.match(/\.(zip|rar|7z|tar)$/i)) {
             fileType = 'archive';
@@ -273,6 +297,7 @@ export function Dashboard() {
             tags: ['new', 'local'],
             isFavorite: false,
             isLocal: true, // Mark as having a valid local blob url
+            rating: 0,
             metadata: {
               size: file.size,
               createdAt: new Date().toISOString(),
@@ -309,13 +334,26 @@ export function Dashboard() {
     setIsUploading(false);
   }
 
-  const handleToggleFavorite = (id: string) => {
+  const handleToggleFavorite = (id: string, e?: React.MouseEvent) => {
+    e?.stopPropagation();
     setMediaFiles((prev) =>
       prev.map((file) =>
         file.id === id ? { ...file, isFavorite: !file.isFavorite } : file
       )
     );
   };
+
+  const handleRatingChange = (id: string, rating: number, e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    setMediaFiles((prev) => 
+      prev.map((file) => file.id === id ? { ...file, rating } : file)
+    );
+  }
+
+  const handleTitleChange = (id: string, newTitle: string) => {
+    setMediaFiles(prev => prev.map(m => m.id === id ? {...m, title: newTitle} : m));
+  };
+
 
   const handleMarkClip = (clip: Omit<FavPart, 'id'>) => {
     setFavParts(prev => [...prev, { ...clip, id: `fav-${Date.now()}` }]);
@@ -388,6 +426,10 @@ export function Dashboard() {
                 valA = a.metadata.size;
                 valB = b.metadata.size;
                 break;
+            case 'rating':
+                valA = a.rating || 0;
+                valB = b.rating || 0;
+                break;
             case 'createdAt':
             default:
                 valA = new Date(a.metadata.createdAt).getTime();
@@ -437,8 +479,7 @@ export function Dashboard() {
         const savedMedia = localStorage.getItem('mediaVerseMedia');
         if (savedMedia) {
             const loadedMedia = JSON.parse(savedMedia) as MediaFile[];
-            // Mark all loaded media as not having a valid local blob url
-            setMediaFiles(loadedMedia.map(m => ({ ...m, isLocal: false })));
+            setMediaFiles(loadedMedia.map(m => ({ ...m, url: '', isLocal: false })));
         }
 
         const savedFavs = localStorage.getItem('mediaVerseFavs');
@@ -459,24 +500,15 @@ export function Dashboard() {
   React.useEffect(() => {
     try {
         localStorage.setItem('mediaVerseSettings', JSON.stringify(settings));
-        // Only save media if it's not empty, to prevent overwriting on first load with empty array
-        if (mediaFiles.length > 0) {
-            // Before saving, revoke any temporary blob URLs that aren't also data URLs
-            const savableMedia = mediaFiles.map(m => {
-                const newM = {...m};
-                if (newM.url.startsWith('blob:')) {
-                    // keep thumbnail
-                }
-                return newM;
-            })
-            localStorage.setItem('mediaVerseMedia', JSON.stringify(savableMedia));
-        }
-        if (favParts.length > 0) {
-            localStorage.setItem('mediaVerseFavs', JSON.stringify(favParts));
-        }
-        if (categories.length > 0) {
-             localStorage.setItem('mediaVerseCategories', JSON.stringify(categories));
-        }
+        
+        const savableMedia = mediaFiles.map(m => {
+            const { url, ...rest } = m;
+            return rest;
+        });
+        localStorage.setItem('mediaVerseMedia', JSON.stringify(savableMedia));
+        
+        localStorage.setItem('mediaVerseFavs', JSON.stringify(favParts));
+        localStorage.setItem('mediaVerseCategories', JSON.stringify(categories));
     } catch (error) {
         console.error("Failed to save state to localStorage", error);
     }
@@ -499,6 +531,60 @@ export function Dashboard() {
     }
   };
 
+  const handleToggleSelection = (id: string) => {
+    const newSelection = new Set(selectedFileIds);
+    if (newSelection.has(id)) {
+      newSelection.delete(id);
+    } else {
+      newSelection.add(id);
+    }
+    setSelectedFileIds(newSelection);
+  };
+
+  const handleSelectAll = () => {
+    if (selectedFileIds.size === filteredMedia.length) {
+      setSelectedFileIds(new Set());
+    } else {
+      setSelectedFileIds(new Set(filteredMedia.map(f => f.id)));
+    }
+  };
+
+  const handleExitSelectionMode = () => {
+    setIsSelectionMode(false);
+    setSelectedFileIds(new Set());
+  };
+
+  const handleBatchDelete = () => {
+    setMediaFiles(prev => prev.filter(f => !selectedFileIds.has(f.id)));
+    setFavParts(prev => prev.filter(p => !selectedFileIds.has(p.mediaId)));
+    handleExitSelectionMode();
+    setShowDeleteConfirm(false);
+    toast({ title: `${selectedFileIds.size} files deleted.` });
+  };
+  
+  const handleBatchFavorite = (favorite: boolean) => {
+    setMediaFiles(prev => prev.map(f => selectedFileIds.has(f.id) ? { ...f, isFavorite: favorite } : f));
+    toast({ title: `${selectedFileIds.size} files ${favorite ? 'added to' : 'removed from'} favorites.` });
+  };
+
+  const handleBatchCategorize = (category: string) => {
+    setMediaFiles(prev => prev.map(f => selectedFileIds.has(f.id) ? { ...f, category: category } : f));
+     toast({ title: `${selectedFileIds.size} files moved to "${category}".` });
+  };
+
+  const handleBatchTagging = (tagsToAdd: string[], tagsToRemove: string[]) => {
+    setMediaFiles(prev => prev.map(f => {
+      if (selectedFileIds.has(f.id)) {
+        const newTags = new Set(f.tags);
+        tagsToAdd.forEach(t => newTags.add(t));
+        tagsToRemove.forEach(t => newTags.delete(t));
+        return { ...f, tags: Array.from(newTags) };
+      }
+      return f;
+    }));
+    toast({ title: `Tags updated for ${selectedFileIds.size} files.`});
+    setIsTagsDialogOpen(false);
+  };
 
   return (
     <SidebarProvider>
@@ -519,6 +605,7 @@ export function Dashboard() {
             <div className="h-16 flex flex-row items-center justify-between border-b px-4 lg:px-6 bg-card sticky top-0 z-10">
               <div className="flex items-center gap-4">
                 <h1 className="text-lg font-headline font-semibold">{getHeaderTitle()}</h1>
+                <span className="text-sm text-muted-foreground">{filteredMedia.length} items</span>
               </div>
               <div className="flex items-center gap-2">
                 
@@ -570,6 +657,10 @@ export function Dashboard() {
                          </Button>
                     )}
 
+                    <Button variant="outline" onClick={() => setIsSelectionMode(!isSelectionMode)}>
+                      <CheckSquare className="w-4 h-4 mr-2"/>
+                      Select
+                    </Button>
                     <Button variant="default" onClick={() => fileInputRef.current?.click()} disabled={isUploading}>
                       {isUploading ? <Loader2 className="h-4 w-4 mr-2 animate-spin"/> : <Upload className="h-4 w-4 mr-2"/>}
                       {isUploading ? 'Uploading...' : 'Upload'}
@@ -612,6 +703,11 @@ export function Dashboard() {
                       onSelectMedia={handleSelectMedia}
                       onToggleFavorite={handleToggleFavorite}
                       onSuggestCategory={setMediaForSuggestion}
+                      onRatingChange={handleRatingChange}
+                      onTitleChange={handleTitleChange}
+                      isSelectionMode={isSelectionMode}
+                      selectedFileIds={selectedFileIds}
+                      onToggleSelection={handleToggleSelection}
                     />
                   )}
                 </motion.div>
@@ -639,6 +735,71 @@ export function Dashboard() {
           />
         )}
       </AnimatePresence>
+
+      <AnimatePresence>
+        {isSelectionMode && selectedFileIds.size > 0 && (
+          <motion.div
+            initial={{ y: "110%" }}
+            animate={{ y: 0 }}
+            exit={{ y: "110%" }}
+            transition={{ type: "spring", stiffness: 300, damping: 30 }}
+            className="fixed bottom-4 left-1/2 -translate-x-1/2 z-20"
+          >
+            <div className="flex items-center gap-2 p-2 rounded-lg bg-card border shadow-2xl">
+              <span className="text-sm font-medium px-2">{selectedFileIds.size} selected</span>
+              <Button size="sm" variant="outline" onClick={handleSelectAll}>
+                  {selectedFileIds.size === filteredMedia.length ? 'Deselect All' : 'Select All'}
+              </Button>
+              <div className="h-6 w-px bg-border"/>
+              <Button size="sm" variant="ghost" onClick={() => handleBatchFavorite(true)}><Star className="w-4 h-4 mr-2"/>Favorite</Button>
+              <Button size="sm" variant="ghost" onClick={() => handleBatchFavorite(false)}><Star className="w-4 h-4 mr-2 fill-transparent"/>Unfavorite</Button>
+              
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button size="sm" variant="ghost"><Folder className="w-4 h-4 mr-2"/>Set Category</Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="center">
+                  {categories.map(cat => (
+                    <DropdownMenuItem key={cat.id} onClick={() => handleBatchCategorize(cat.name)}>
+                      {cat.name}
+                    </DropdownMenuItem>
+                  ))}
+                  {categories.length > 0 && <DropdownMenuSeparator/>}
+                  <DropdownMenuItem>Manage Categories...</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+
+              <Button size="sm" variant="ghost" onClick={() => setIsTagsDialogOpen(true)}><BadgePlus className="w-4 h-4 mr-2"/>Edit Tags</Button>
+              <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setShowDeleteConfirm(true)}><Trash2 className="w-4 h-4 mr-2"/>Delete</Button>
+              <div className="h-6 w-px bg-border"/>
+              <Button size="icon" variant="ghost" className="h-8 w-8" onClick={handleExitSelectionMode}><XCircle/></Button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete {selectedFileIds.size} file(s) and any associated clips. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleBatchDelete} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      
+      <ManageTagsDialog 
+        isOpen={isTagsDialogOpen}
+        onClose={() => setIsTagsDialogOpen(false)}
+        onApply={handleBatchTagging}
+        selectedCount={selectedFileIds.size}
+      />
+
 
       {mediaForSuggestion && (
         <CategorySuggestion

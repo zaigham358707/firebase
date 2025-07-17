@@ -18,6 +18,7 @@ export interface MediaFile {
   tags: string[];
   isFavorite: boolean;
   isLocal?: boolean; // Flag to indicate if the URL is a temporary blob URL
+  rating: number;
   metadata: {
     size: number;
     createdAt: string; 
@@ -47,11 +48,12 @@ export interface AppSettings {
     showDuration: boolean;
     showCategory: boolean;
     showFavoriteIcon: boolean;
+    showRating: boolean;
     cardStyle: 'default' | 'flat' | 'minimal';
     hoverEffect: 'glow' | 'scale' | 'none';
     animationSpeed: 'fast' | 'normal' | 'slow';
     enableAnimations: boolean;
-    defaultSort: 'createdAt-desc' | 'createdAt-asc' | 'title-asc' | 'title-desc' | 'size-asc' | 'size-desc';
+    defaultSort: 'createdAt-desc' | 'createdAt-asc' | 'title-asc' | 'title-desc' | 'size-asc' | 'size-desc' | 'rating-asc' | 'rating-desc';
     thumbnailFit: 'cover' | 'contain';
 }
 
@@ -96,4 +98,3 @@ export interface UploadTask {
     progress: number;
     status: 'starting' | 'analyzing' | 'processing thumbnail' | 'complete' | 'error';
 }
-    
