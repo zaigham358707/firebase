@@ -33,7 +33,7 @@ import {
   Keyboard,
   Video,
 } from "lucide-react";
-import { Switch } from "@/components/ui/switch";
+import { Switch } from "./ui/switch";
 import { HelpDialog } from "./help-dialog";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "./ui/accordion";
 import { cn } from "@/lib/utils";
@@ -367,45 +367,54 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
     }
   };
   
-  const handleMouseDown = (e: React.MouseEvent<HTMLVideoElement>) => {
-    if (!settings.enableSwipeSeek) return;
-    isSeekingWithSwipe.current = true;
-    swipeSeekStartTime.current = e.clientX;
-    if (playerRef.current) playerRef.current.style.cursor = 'ew-resize';
+  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    // Only start drag-seek if clicking directly on video, not controls
+    if (e.target === videoRef.current && settings.enableSwipeSeek) {
+        isSeekingWithSwipe.current = true;
+        swipeSeekStartTime.current = e.clientX;
+        if (playerRef.current) playerRef.current.style.cursor = 'ew-resize';
+    }
   };
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!isSeekingWithSwipe.current || !videoRef.current) return;
     const deltaX = e.clientX - swipeSeekStartTime.current;
-    const seekAmount = (deltaX / videoRef.current.clientWidth) * 30; // Seek 30s across screen width
-    const newTime = videoRef.current.currentTime + seekAmount;
+    // Debounce or reduce sensitivity of seeking
+    const seekAmount = (deltaX / playerRef.current!.clientWidth) * 30; // Seek 30s across screen
+    const newTime = progress + seekAmount;
     seek(newTime);
     swipeSeekStartTime.current = e.clientX; 
   };
   
-  const handleMouseUp = () => {
+  const handleMouseUp = (e: React.MouseEvent<HTMLDivElement>) => {
     if (isSeekingWithSwipe.current) {
         isSeekingWithSwipe.current = false;
         if (playerRef.current) playerRef.current.style.cursor = 'default';
+        e.stopPropagation(); // Prevent click event after drag
     }
   };
 
-  const handleVideoClick = (e: React.MouseEvent) => {
-    if (settings.enableSingleClickPlayPause) {
-        // Prevent click when it's a double click
-        if (e.detail === 1) {
-            const clickTimeout = setTimeout(() => {
-                if (videoRef.current) { // Check if still mounted
-                    togglePlay();
-                }
-            }, 200);
-            
-            // If double click, clear the single click timeout
-            if (e.detail === 2) {
-                clearTimeout(clickTimeout);
-            }
-        }
-    }
+  const clickTimeout = React.useRef<NodeJS.Timeout | null>(null);
+
+  const handleVideoClick = () => {
+      if (isSeekingWithSwipe.current) return;
+
+      if (clickTimeout.current) {
+          // Double click
+          clearTimeout(clickTimeout.current);
+          clickTimeout.current = null;
+          if (settings.enableDoubleClickFullscreen) {
+              toggleFullscreen();
+          }
+      } else {
+          // Single click
+          clickTimeout.current = setTimeout(() => {
+              if (settings.enableSingleClickPlayPause) {
+                  togglePlay();
+              }
+              clickTimeout.current = null;
+          }, 250); // 250ms double-click threshold
+      }
   };
 
   const handleWheel = (e: React.WheelEvent) => {
@@ -466,9 +475,15 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
         }
         handleMouseMove(e);
       }}
-      onClick={onClose}
+      onClick={(e) => {
+          if (e.target === e.currentTarget) {
+              onClose();
+          }
+      }}
       onMouseUp={handleMouseUp}
       onWheel={handleWheel}
+      onMouseDown={handleMouseDown}
+
     >
         <motion.div
             ref={playerRef}
@@ -479,10 +494,8 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
             <video
               ref={videoRef}
               src={media.url}
-              className={cn("max-w-[100vw] max-h-[100vh] object-contain", settings.enableSwipeSeek && "cursor-pointer")}
+              className={cn("max-w-[100vw] max-h-[100vh] object-contain w-full h-full", settings.enableSwipeSeek && "cursor-pointer")}
               onClick={handleVideoClick}
-              onDoubleClick={(e) => { e.preventDefault(); if (settings.enableDoubleClickFullscreen) toggleFullscreen(); }}
-              onMouseDown={handleMouseDown}
             />
             
             <AnimatePresence>
