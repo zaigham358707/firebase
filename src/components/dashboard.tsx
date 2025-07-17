@@ -605,7 +605,13 @@ export function Dashboard() {
             <div className="h-16 flex flex-row items-center justify-between border-b px-4 lg:px-6 bg-card sticky top-0 z-10">
               <div className="flex items-center gap-4">
                 <h1 className="text-lg font-headline font-semibold">{getHeaderTitle()}</h1>
-                <span className="text-sm text-muted-foreground">{filteredMedia.length} items</span>
+                <AnimatePresence>
+                {filteredMedia.length > 0 && (
+                  <motion.div initial={{opacity: 0}} animate={{opacity: 1}} exit={{opacity: 0}}>
+                    <span className="text-sm text-muted-foreground">{filteredMedia.length} items</span>
+                  </motion.div>
+                )}
+                </AnimatePresence>
               </div>
               <div className="flex items-center gap-2">
                 
@@ -656,6 +662,11 @@ export function Dashboard() {
                             Clear
                          </Button>
                     )}
+
+                    <div className="bg-muted p-0.5 rounded-md hidden md:flex items-center">
+                        <Button variant={layout === 'grid' ? 'secondary' : 'ghost'} size="icon" className="h-8 w-8" onClick={() => setLayout('grid')}><LayoutGrid className="w-4 h-4"/></Button>
+                        <Button variant={layout === 'list' ? 'secondary' : 'ghost'} size="icon" className="h-8 w-8" onClick={() => setLayout('list')}><List className="w-4 h-4"/></Button>
+                    </div>
 
                     <Button variant="outline" onClick={() => setIsSelectionMode(!isSelectionMode)}>
                       <CheckSquare className="w-4 h-4 mr-2"/>

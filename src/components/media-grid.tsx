@@ -67,16 +67,16 @@ export function MediaGrid({
         "transition-all duration-300",
         layout === "grid"
           ? `grid ${gridClasses[settings.cardSize]} gap-6`
-          : "flex flex-col gap-4"
+          : "flex flex-col gap-2"
       )}
     >
       {mediaFiles.map((media, index) => (
         <motion.div
           key={media.id}
           layout
-          initial={{ opacity: 0, scale: 0.9 }}
+          initial={{ opacity: 0, scale: layout === 'grid' ? 0.9 : 1 }}
           animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: settings.enableAnimations ? animationSpeed : 0, delay: settings.enableAnimations ? index * 0.05 : 0 }}
+          transition={{ duration: settings.enableAnimations ? animationSpeed : 0, delay: settings.enableAnimations ? index * 0.02 : 0 }}
         >
           <MediaCard
             media={media}

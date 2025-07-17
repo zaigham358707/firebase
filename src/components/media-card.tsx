@@ -25,7 +25,8 @@ import {
   Folder,
   Edit2,
   Trash2,
-  Share2
+  Share2,
+  Clock
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "./ui/dropdown-menu";
@@ -60,6 +61,11 @@ const getResolutionTier = (resolution?: string) => {
     return { tier: '8K+', class: 'bg-pink-700/80 border-pink-500/80 text-pink-100' };
 };
 
+const formatDuration = (seconds?: number) => {
+    if (seconds === undefined) return '';
+    return new Date(seconds * 1000).toISOString().substr(14, 5);
+}
+
 export function MediaCard({
   media,
   layout = "grid",
@@ -81,7 +87,11 @@ export function MediaCard({
     if (e.target instanceof Element && e.target.closest('[data-no-select="true"]')) {
       return;
     }
-    onSelectMedia(media);
+    if (isSelectionMode) {
+      onToggleSelection(id);
+    } else {
+      onSelectMedia(media);
+    }
   }
 
   const imageSrc = media.thumbnailUrl || 'https://placehold.co/600x400.png';
@@ -130,17 +140,54 @@ export function MediaCard({
   };
 
 
+  const resolutionInfo = getResolutionTier(media.metadata.resolution);
+  const isSelected = selectedFileIds.has(id);
+
   if (layout === 'list') {
-    // List layout can be implemented here based on the new design if needed
     return (
-        <div onClick={handleSelect} className="flex items-center p-2 rounded-lg hover:bg-accent cursor-pointer transition-colors">
-            {/* ... List item JSX ... */}
+        <div
+            onClick={handleSelect}
+            className={cn(
+                "flex items-center p-2 rounded-lg hover:bg-accent cursor-pointer transition-colors w-full",
+                isSelected && 'bg-primary/20 ring-1 ring-primary'
+            )}
+        >
+            {isSelectionMode && (
+                 <div className="p-2" data-no-select>
+                    <Checkbox checked={isSelected} className="h-5 w-5"/>
+                </div>
+            )}
+            <div className="w-16 h-10 bg-muted rounded-md overflow-hidden flex-shrink-0 mr-4 relative">
+                 <Image
+                    src={imageSrc}
+                    alt={title}
+                    fill
+                    className={cn(
+                       'object-cover',
+                       settings.thumbnailFit === 'contain' && 'object-contain'
+                    )}
+                    unoptimized={!isPlaceholder}
+                  />
+                  {type === 'video' && <Video className="absolute bottom-1 right-1 h-3 w-3 text-white/80"/>}
+                  {type === 'image' && <ImageIcon className="absolute bottom-1 right-1 h-3 w-3 text-white/80"/>}
+            </div>
+            <div className="flex-grow overflow-hidden">
+                 <p className="font-medium truncate">{title}</p>
+                 <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                    <span>{(media.metadata.size / 1024 / 1024).toFixed(2)} MB</span>
+                    {media.metadata.duration && <span>{formatDuration(media.metadata.duration)}</span>}
+                    {media.metadata.resolution && <span>{media.metadata.resolution}</span>}
+                 </div>
+            </div>
+            <div className="flex items-center gap-2 ml-4">
+                {isFavorite && <Star className="w-4 h-4 text-yellow-500 fill-yellow-500" />}
+                {media.tags.slice(0, 2).map(tag => (
+                    <Badge key={tag} variant="outline" className="text-xs font-normal">{tag}</Badge>
+                ))}
+            </div>
         </div>
     )
   }
-
-  const resolutionInfo = getResolutionTier(media.metadata.resolution);
-  const isSelected = selectedFileIds.has(id);
 
   return (
     <Card
@@ -197,7 +244,7 @@ export function MediaCard({
            <div className="absolute bottom-2 left-2 space-x-2" data-no-select="true">
              {settings.showDuration && media.metadata.duration && (
                 <Badge variant="secondary" className="bg-black/50 text-white border-none text-xs font-mono">
-                  {new Date(media.metadata.duration * 1000).toISOString().substr(14, 5)}
+                  {formatDuration(media.metadata.duration)}
                 </Badge>
              )}
              {settings.showResolution && media.metadata.resolution && (
@@ -294,7 +341,7 @@ export function MediaCard({
             )}
           </div>
           {settings.showTags && media.tags.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 mt-2">
+            <div className="flex flex-wrap gap-1.5 mt-auto pt-2">
                 {media.tags.slice(0, 3).map(tag => (
                     <Badge key={tag} variant="outline" className="text-xs font-normal border-muted-foreground/50">{tag}</Badge>
                 ))}
