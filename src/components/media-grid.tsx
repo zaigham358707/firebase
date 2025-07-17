@@ -16,6 +16,7 @@ interface MediaGridProps {
   onSuggestCategory: (media: MediaFile) => void;
   onRatingChange: (id: string, rating: number, e?: React.MouseEvent) => void;
   onTitleChange: (id: string, newTitle: string) => void;
+  onDeleteFile: (id: string) => void;
   isSelectionMode: boolean;
   selectedFileIds: Set<string>;
   onToggleSelection: (id: string) => void;
@@ -30,6 +31,7 @@ export function MediaGrid({
   onSuggestCategory,
   onRatingChange,
   onTitleChange,
+  onDeleteFile,
   isSelectionMode,
   selectedFileIds,
   onToggleSelection
@@ -87,6 +89,7 @@ export function MediaGrid({
             onSuggestCategory={onSuggestCategory}
             onRatingChange={onRatingChange}
             onTitleChange={onTitleChange}
+            onDeleteFile={onDeleteFile}
             isSelectionMode={isSelectionMode}
             selectedFileIds={selectedFileIds}
             onToggleSelection={onToggleSelection}
@@ -96,3 +99,5 @@ export function MediaGrid({
     </div>
   );
 }
+
+    

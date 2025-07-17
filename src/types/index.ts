@@ -53,7 +53,7 @@ export interface AppSettings {
     hoverEffect: 'glow' | 'scale' | 'none';
     animationSpeed: 'fast' | 'normal' | 'slow';
     enableAnimations: boolean;
-    defaultSort: 'createdAt-desc' | 'createdAt-asc' | 'title-asc' | 'title-desc' | 'size-asc' | 'size-desc' | 'rating-asc' | 'rating-desc';
+    defaultSort: 'createdAt-desc' | 'createdAt-asc' | 'title-asc' | 'title-desc' | 'size-asc' | 'size-desc' | 'rating-asc' | 'rating-desc' | 'duration-desc' | 'duration-asc' | 'resolution-desc' | 'resolution-asc';
     thumbnailFit: 'cover' | 'contain';
 }
 
@@ -98,3 +98,5 @@ export interface UploadTask {
     progress: number;
     status: 'starting' | 'analyzing' | 'processing thumbnail' | 'complete' | 'error';
 }
+
+    

@@ -30,7 +30,8 @@ import {
   BadgePlus,
   Trash2,
   Star,
-  Folder
+  Folder,
+  X
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
@@ -149,6 +150,10 @@ const sortOptions = [
     { value: 'size-asc', label: 'Size (Smallest)' },
     { value: 'rating-desc', label: 'Rating (Highest)' },
     { value: 'rating-asc', label: 'Rating (Lowest)' },
+    { value: 'duration-desc', label: 'Duration (Longest)' },
+    { value: 'duration-asc', label: 'Duration (Shortest)' },
+    { value: 'resolution-desc', label: 'Resolution (Highest)' },
+    { value: 'resolution-asc', label: 'Resolution (Lowest)' },
 ];
 
 const filterOptions = [
@@ -182,6 +187,7 @@ export function Dashboard() {
   const [isSelectionMode, setIsSelectionMode] = React.useState(false);
   const [selectedFileIds, setSelectedFileIds] = React.useState<Set<string>>(new Set());
   const [showDeleteConfirm, setShowDeleteConfirm] = React.useState(false);
+  const [fileToDelete, setFileToDelete] = React.useState<string | null>(null);
   const [isTagsDialogOpen, setIsTagsDialogOpen] = React.useState(false);
 
 
@@ -353,6 +359,25 @@ export function Dashboard() {
   const handleTitleChange = (id: string, newTitle: string) => {
     setMediaFiles(prev => prev.map(m => m.id === id ? {...m, title: newTitle} : m));
   };
+  
+  const handleDeleteFile = (id: string) => {
+    setMediaFiles(prev => prev.filter(f => f.id !== id));
+    setFavParts(prev => prev.filter(p => p.mediaId !== id));
+    toast({ title: "File deleted." });
+  };
+  
+  const handleConfirmDelete = () => {
+    if (fileToDelete) {
+      handleDeleteFile(fileToDelete);
+    } else if (selectedFileIds.size > 0) {
+      setMediaFiles(prev => prev.filter(f => !selectedFileIds.has(f.id)));
+      setFavParts(prev => prev.filter(p => !selectedFileIds.has(p.mediaId)));
+      toast({ title: `${selectedFileIds.size} files deleted.` });
+      handleExitSelectionMode();
+    }
+    setFileToDelete(null);
+    setShowDeleteConfirm(false);
+  };
 
 
   const handleMarkClip = (clip: Omit<FavPart, 'id'>) => {
@@ -361,6 +386,13 @@ export function Dashboard() {
 
   const handleApplyCategory = (mediaId: string, newCategory: string) => {
     setMediaFiles(prev => prev.map(m => m.id === mediaId ? {...m, category: newCategory} : m));
+  };
+
+  const getResolutionValue = (resolution?: string): number => {
+    if (!resolution) return 0;
+    const parts = resolution.split('x');
+    if (parts.length !== 2) return 0;
+    return parseInt(parts[0]) * parseInt(parts[1]);
   };
 
   const filteredMedia = React.useMemo(() => {
@@ -429,6 +461,14 @@ export function Dashboard() {
             case 'rating':
                 valA = a.rating || 0;
                 valB = b.rating || 0;
+                break;
+            case 'duration':
+                valA = a.metadata.duration || 0;
+                valB = b.metadata.duration || 0;
+                break;
+            case 'resolution':
+                valA = getResolutionValue(a.metadata.resolution);
+                valB = getResolutionValue(b.metadata.resolution);
                 break;
             case 'createdAt':
             default:
@@ -552,14 +592,6 @@ export function Dashboard() {
   const handleExitSelectionMode = () => {
     setIsSelectionMode(false);
     setSelectedFileIds(new Set());
-  };
-
-  const handleBatchDelete = () => {
-    setMediaFiles(prev => prev.filter(f => !selectedFileIds.has(f.id)));
-    setFavParts(prev => prev.filter(p => !selectedFileIds.has(p.mediaId)));
-    handleExitSelectionMode();
-    setShowDeleteConfirm(false);
-    toast({ title: `${selectedFileIds.size} files deleted.` });
   };
   
   const handleBatchFavorite = (favorite: boolean) => {
@@ -716,6 +748,10 @@ export function Dashboard() {
                       onSuggestCategory={setMediaForSuggestion}
                       onRatingChange={handleRatingChange}
                       onTitleChange={handleTitleChange}
+                      onDeleteFile={(id) => {
+                        setFileToDelete(id);
+                        setShowDeleteConfirm(true);
+                      }}
                       isSelectionMode={isSelectionMode}
                       selectedFileIds={selectedFileIds}
                       onToggleSelection={handleToggleSelection}
@@ -781,9 +817,9 @@ export function Dashboard() {
               </DropdownMenu>
 
               <Button size="sm" variant="ghost" onClick={() => setIsTagsDialogOpen(true)}><BadgePlus className="w-4 h-4 mr-2"/>Edit Tags</Button>
-              <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setShowDeleteConfirm(true)}><Trash2 className="w-4 h-4 mr-2"/>Delete</Button>
+              <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => { setFileToDelete(null); setShowDeleteConfirm(true); }}><Trash2 className="w-4 h-4 mr-2"/>Delete</Button>
               <div className="h-6 w-px bg-border"/>
-              <Button size="icon" variant="ghost" className="h-8 w-8" onClick={handleExitSelectionMode}><XCircle/></Button>
+              <Button size="icon" variant="ghost" className="h-8 w-8" onClick={handleExitSelectionMode}><X/></Button>
             </div>
           </motion.div>
         )}
@@ -794,12 +830,12 @@ export function Dashboard() {
           <AlertDialogHeader>
             <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete {selectedFileIds.size} file(s) and any associated clips. This action cannot be undone.
+              This will permanently delete {fileToDelete ? 1 : selectedFileIds.size} file(s) and any associated clips. This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleBatchDelete} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction>
+            <AlertDialogAction onClick={handleConfirmDelete} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -832,3 +868,5 @@ export function Dashboard() {
     </SidebarProvider>
   );
 }
+
+    

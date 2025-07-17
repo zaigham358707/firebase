@@ -29,7 +29,7 @@ import {
   Clock
 } from "lucide-react";
 import { Button } from "./ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "./ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuPortal, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent } from "./ui/dropdown-menu";
 import { Checkbox } from "./ui/checkbox";
 import { Input } from "./ui/input";
 
@@ -42,6 +42,7 @@ interface MediaCardProps {
   onSuggestCategory: (media: MediaFile) => void;
   onRatingChange: (id: string, rating: number, e?: React.MouseEvent) => void;
   onTitleChange: (id: string, newTitle: string) => void;
+  onDeleteFile: (id: string) => void;
   isSelectionMode: boolean;
   selectedFileIds: Set<string>;
   onToggleSelection: (id: string) => void;
@@ -74,6 +75,7 @@ export function MediaCard({
   onToggleFavorite,
   onRatingChange,
   onTitleChange,
+  onDeleteFile,
   isSelectionMode,
   selectedFileIds,
   onToggleSelection
@@ -142,56 +144,80 @@ export function MediaCard({
 
   const resolutionInfo = getResolutionTier(media.metadata.resolution);
   const isSelected = selectedFileIds.has(id);
+  
+  const cardContent = (
+    <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+        <DropdownMenuItem onClick={() => onToggleFavorite(id)}>
+            <Heart className={cn("mr-2 h-4 w-4", isFavorite && "fill-current text-red-500")}/>
+            <span>{isFavorite ? 'Unfavorite' : 'Favorite'}</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setIsEditingTitle(true)}><Edit2 className="mr-2 h-4 w-4"/>Rename</DropdownMenuItem>
+        <DropdownMenuItem><Share2 className="mr-2 h-4 w-4"/>Share</DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={() => onDeleteFile(id)} className="text-destructive focus:text-destructive">
+            <Trash2 className="mr-2 h-4 w-4"/>
+            <span>Delete</span>
+        </DropdownMenuItem>
+    </DropdownMenuContent>
+  );
 
   if (layout === 'list') {
     return (
-        <div
-            onClick={handleSelect}
-            className={cn(
-                "flex items-center p-2 rounded-lg hover:bg-accent cursor-pointer transition-colors w-full",
-                isSelected && 'bg-primary/20 ring-1 ring-primary'
-            )}
-        >
-            {isSelectionMode && (
-                 <div className="p-2" data-no-select>
-                    <Checkbox checked={isSelected} className="h-5 w-5"/>
-                </div>
-            )}
-            <div className="w-16 h-10 bg-muted rounded-md overflow-hidden flex-shrink-0 mr-4 relative">
-                 <Image
-                    src={imageSrc}
-                    alt={title}
-                    fill
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <div
+                    onContextMenu={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).click(); }}
+                    onClick={handleSelect}
                     className={cn(
-                       'object-cover',
-                       settings.thumbnailFit === 'contain' && 'object-contain'
+                        "flex items-center p-2 rounded-lg hover:bg-accent cursor-pointer transition-colors w-full",
+                        isSelected && 'bg-primary/20 ring-1 ring-primary'
                     )}
-                    unoptimized={!isPlaceholder}
-                  />
-                  {type === 'video' && <Video className="absolute bottom-1 right-1 h-3 w-3 text-white/80"/>}
-                  {type === 'image' && <ImageIcon className="absolute bottom-1 right-1 h-3 w-3 text-white/80"/>}
-            </div>
-            <div className="flex-grow overflow-hidden">
-                 <p className="font-medium truncate">{title}</p>
-                 <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                    <span>{(media.metadata.size / 1024 / 1024).toFixed(2)} MB</span>
-                    {media.metadata.duration && <span>{formatDuration(media.metadata.duration)}</span>}
-                    {media.metadata.resolution && <span>{media.metadata.resolution}</span>}
-                 </div>
-            </div>
-            <div className="flex items-center gap-2 ml-4">
-                {isFavorite && <Star className="w-4 h-4 text-yellow-500 fill-yellow-500" />}
-                {media.tags.slice(0, 2).map(tag => (
-                    <Badge key={tag} variant="outline" className="text-xs font-normal">{tag}</Badge>
-                ))}
-            </div>
-        </div>
+                >
+                    {isSelectionMode && (
+                         <div className="p-2" data-no-select>
+                            <Checkbox checked={isSelected} className="h-5 w-5"/>
+                        </div>
+                    )}
+                    <div className="w-16 h-10 bg-muted rounded-md overflow-hidden flex-shrink-0 mr-4 relative">
+                         <Image
+                            src={imageSrc}
+                            alt={title}
+                            fill
+                            className={cn(
+                               'object-cover',
+                               settings.thumbnailFit === 'contain' && 'object-contain'
+                            )}
+                            unoptimized={!isPlaceholder}
+                          />
+                          {type === 'video' && <Video className="absolute bottom-1 right-1 h-3 w-3 text-white/80"/>}
+                          {type === 'image' && <ImageIcon className="absolute bottom-1 right-1 h-3 w-3 text-white/80"/>}
+                    </div>
+                    <div className="flex-grow overflow-hidden">
+                         <p className="font-medium truncate">{title}</p>
+                         <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                            <span>{(media.metadata.size / 1024 / 1024).toFixed(2)} MB</span>
+                            {media.metadata.duration && <span>{formatDuration(media.metadata.duration)}</span>}
+                            {media.metadata.resolution && <span>{media.metadata.resolution}</span>}
+                         </div>
+                    </div>
+                    <div className="flex items-center gap-2 ml-4">
+                        {isFavorite && <Star className="w-4 h-4 text-yellow-500 fill-yellow-500" />}
+                        {media.tags.slice(0, 2).map(tag => (
+                            <Badge key={tag} variant="outline" className="text-xs font-normal">{tag}</Badge>
+                        ))}
+                    </div>
+                </div>
+            </DropdownMenuTrigger>
+            {cardContent}
+        </DropdownMenu>
     )
   }
 
   return (
+    <DropdownMenu>
     <Card
       onClick={handleSelect}
+      onContextMenu={(e) => { e.preventDefault(); (e.currentTarget.querySelector('[data-context-menu-trigger]') as HTMLElement)?.click(); }}
       className={cn(
         "overflow-hidden h-full flex flex-col group bg-card transition-all",
         !isSelectionMode && settings.enableAnimations && [hoverEffectClasses[settings.hoverEffect], animationSpeedClass],
@@ -284,23 +310,11 @@ export function MediaCard({
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" data-no-select="true" className="h-6 w-6 flex-shrink-0 text-muted-foreground hover:text-foreground">
+                <Button variant="ghost" size="icon" data-no-select="true" className="h-6 w-6 flex-shrink-0 text-muted-foreground hover:text-foreground" data-context-menu-trigger>
                   <MoreVertical className="h-4 w-4"/>
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-                  <DropdownMenuItem onClick={() => onToggleFavorite(id)}>
-                      <Heart className={cn("mr-2 h-4 w-4", isFavorite && "fill-current text-red-500")}/>
-                      <span>{isFavorite ? 'Unfavorite' : 'Favorite'}</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setIsEditingTitle(true)}><Edit2 className="mr-2 h-4 w-4"/>Rename</DropdownMenuItem>
-                  <DropdownMenuItem><Share2 className="mr-2 h-4 w-4"/>Share</DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem className="text-destructive focus:text-destructive">
-                      <Trash2 className="mr-2 h-4 w-4"/>
-                      <span>Delete</span>
-                  </DropdownMenuItem>
-              </DropdownMenuContent>
+              {cardContent}
             </DropdownMenu>
 
           </div>
@@ -349,5 +363,8 @@ export function MediaCard({
           )}
       </CardContent>
     </Card>
+    </DropdownMenu>
   );
 }
+
+    
