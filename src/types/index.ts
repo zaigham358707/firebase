@@ -17,6 +17,7 @@ export interface MediaFile {
   category: string;
   tags: string[];
   isFavorite: boolean;
+  isLocal?: boolean; // Flag to indicate if the URL is a temporary blob URL
   metadata: {
     size: number;
     createdAt: string; 

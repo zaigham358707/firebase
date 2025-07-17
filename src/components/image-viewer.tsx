@@ -26,7 +26,7 @@ export function ImageViewer({ mediaFiles, currentIndex, onIndexChange, onClose }
   const media = mediaFiles[currentIndex];
   if (!media) return null;
 
-  const isBlobUrl = media.url.startsWith('blob:');
+  const isBlobUrl = media.url.startsWith('blob:') || media.thumbnailUrl?.startsWith('blob:');
 
   const hideControls = React.useCallback(() => {
     if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
@@ -64,6 +64,7 @@ export function ImageViewer({ mediaFiles, currentIndex, onIndexChange, onClose }
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentIndex, mediaFiles.length]);
 
 
@@ -90,7 +91,7 @@ export function ImageViewer({ mediaFiles, currentIndex, onIndexChange, onClose }
         setShowControls(true);
         hideControls();
       }}
-      onMouseLeave={() => hideControls()}
+      onClick={onClose}
     >
       <motion.div
         key={media.id}
@@ -104,7 +105,7 @@ export function ImageViewer({ mediaFiles, currentIndex, onIndexChange, onClose }
             transition={{ type: "spring", stiffness: 300, damping: 30 }}
         >
             <Image
-                src={media.url}
+                src={media.isLocal ? media.thumbnailUrl! : media.url}
                 alt={media.title}
                 width={1920}
                 height={1080}
@@ -130,12 +131,12 @@ export function ImageViewer({ mediaFiles, currentIndex, onIndexChange, onClose }
                     </Button>
                 </div>
 
-                <div className="absolute inset-y-0 left-0 w-1/5 group pointer-events-auto cursor-pointer flex items-center" onClick={() => navigate('prev')}>
+                <div className="absolute inset-y-0 left-0 w-1/5 group pointer-events-auto cursor-pointer flex items-center" onClick={(e) => { e.stopPropagation(); navigate('prev'); }}>
                     <Button variant="ghost" size="icon" className="ml-4 text-white bg-black/30 hover:bg-black/60 rounded-full h-12 w-12 opacity-0 group-hover:opacity-100 transition-opacity">
                         <ChevronLeft className="w-8 h-8"/>
                     </Button>
                 </div>
-                 <div className="absolute inset-y-0 right-0 w-1/5 group pointer-events-auto cursor-pointer flex items-center justify-end" onClick={() => navigate('next')}>
+                 <div className="absolute inset-y-0 right-0 w-1/5 group pointer-events-auto cursor-pointer flex items-center justify-end" onClick={(e) => { e.stopPropagation(); navigate('next'); }}>
                      <Button variant="ghost" size="icon" className="mr-4 text-white bg-black/30 hover:bg-black/60 rounded-full h-12 w-12 opacity-0 group-hover:opacity-100 transition-opacity">
                         <ChevronRight className="w-8 h-8"/>
                     </Button>

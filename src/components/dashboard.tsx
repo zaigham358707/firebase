@@ -170,6 +170,15 @@ export function Dashboard() {
   const { toast } = useToast();
 
   const handleSelectMedia = (media: MediaFile) => {
+    // Check if the URL is a blob URL that might have been invalidated
+    if (media.url.startsWith('blob:') && !media.isLocal) {
+        toast({
+            variant: "destructive",
+            title: "File Source Missing",
+            description: "Please re-upload this file to play it. Local files are not persisted across sessions.",
+        });
+        return;
+    }
     setSelectedClip(null);
     setSelectedMedia(media);
   }
@@ -177,6 +186,14 @@ export function Dashboard() {
   const handlePlayClip = (clip: FavPart) => {
     const media = mediaFiles.find(m => m.id === clip.mediaId);
     if (media) {
+      if (media.url.startsWith('blob:') && !media.isLocal) {
+        toast({
+            variant: "destructive",
+            title: "File Source Missing",
+            description: `The video for this clip (${media.title}) needs to be re-uploaded.`,
+        });
+        return;
+      }
       setSelectedClip(clip);
       setSelectedMedia(media);
     }
@@ -255,6 +272,7 @@ export function Dashboard() {
             category: 'Uncategorized',
             tags: ['new', 'local'],
             isFavorite: false,
+            isLocal: true, // Mark as having a valid local blob url
             metadata: {
               size: file.size,
               createdAt: new Date().toISOString(),
@@ -407,6 +425,63 @@ export function Dashboard() {
   };
   
   const isFilteredView = activeView !== 'dashboard' || filterType !== 'all' || searchQuery !== '';
+  
+  // Load state from localStorage on initial mount
+  React.useEffect(() => {
+    try {
+        const savedSettings = localStorage.getItem('mediaVerseSettings');
+        if (savedSettings) {
+            setSettings(JSON.parse(savedSettings));
+        }
+
+        const savedMedia = localStorage.getItem('mediaVerseMedia');
+        if (savedMedia) {
+            const loadedMedia = JSON.parse(savedMedia) as MediaFile[];
+            // Mark all loaded media as not having a valid local blob url
+            setMediaFiles(loadedMedia.map(m => ({ ...m, isLocal: false })));
+        }
+
+        const savedFavs = localStorage.getItem('mediaVerseFavs');
+        if (savedFavs) {
+            setFavParts(JSON.parse(savedFavs));
+        }
+
+        const savedCategories = localStorage.getItem('mediaVerseCategories');
+        if (savedCategories) {
+            setCategories(JSON.parse(savedCategories));
+        }
+    } catch (error) {
+        console.error("Failed to load state from localStorage", error);
+    }
+  }, []);
+
+  // Save state to localStorage whenever it changes
+  React.useEffect(() => {
+    try {
+        localStorage.setItem('mediaVerseSettings', JSON.stringify(settings));
+        // Only save media if it's not empty, to prevent overwriting on first load with empty array
+        if (mediaFiles.length > 0) {
+            // Before saving, revoke any temporary blob URLs that aren't also data URLs
+            const savableMedia = mediaFiles.map(m => {
+                const newM = {...m};
+                if (newM.url.startsWith('blob:')) {
+                    // keep thumbnail
+                }
+                return newM;
+            })
+            localStorage.setItem('mediaVerseMedia', JSON.stringify(savableMedia));
+        }
+        if (favParts.length > 0) {
+            localStorage.setItem('mediaVerseFavs', JSON.stringify(favParts));
+        }
+        if (categories.length > 0) {
+             localStorage.setItem('mediaVerseCategories', JSON.stringify(categories));
+        }
+    } catch (error) {
+        console.error("Failed to save state to localStorage", error);
+    }
+  }, [settings, mediaFiles, favParts, categories]);
+
 
   React.useEffect(() => {
     document.documentElement.className = settings.theme;

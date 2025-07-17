@@ -43,7 +43,7 @@ export function MediaVerseSidebar({
     if (typeof view === "string" && typeof activeView === "string") {
       return view === activeView;
     }
-    if (typeof view === "object" && typeof activeView === "object") {
+    if (typeof view === "object" && typeof activeView === "object" && view.id && activeView.id) {
       return view.id === activeView.id;
     }
     return false;
@@ -62,26 +62,6 @@ export function MediaVerseSidebar({
       </SidebarHeader>
 
       <SidebarContent className="p-2">
-        <div className="px-2 mb-2 group-data-[collapsible=icon]:hidden">
-          <div className="relative">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input placeholder="Search files..." className="pl-8 h-9"/>
-          </div>
-        </div>
-
-        <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton tooltip="New"><Plus /><span>New</span></SidebarMenuButton>
-            </SidebarMenuItem>
-            <SidebarMenuItem>
-              <SidebarMenuButton tooltip="Auto"><Bot /><span>Auto</span></SidebarMenuButton>
-            </SidebarMenuItem>
-        </SidebarMenu>
-        
-        <SidebarSeparator className="my-2" />
-        
-        <div className="px-4 text-xs font-semibold text-muted-foreground mb-2 group-data-[collapsible=icon]:hidden">VIEWS</div>
-
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton

@@ -9,6 +9,7 @@ import { Separator } from "./ui/separator";
 import type { AppSettings } from "@/types";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { Checkbox } from "./ui/checkbox";
+import { Switch } from "./ui/switch";
 
 interface GridSettingsPopoverProps {
   children: React.ReactNode;
@@ -133,7 +134,7 @@ const SettingItem = ({label, description, children}: {label: string, description
 
 const SwitchWithLabel = ({checked, onCheckedChange, children}: {checked: boolean, onCheckedChange: (val: boolean) => void, children: React.ReactNode}) => (
     <div className="flex items-center space-x-2">
-        <Checkbox id={`pop-${children as string}`} checked={checked} onCheckedChange={onCheckedChange} />
+        <Switch id={`pop-${children as string}`} checked={checked} onCheckedChange={onCheckedChange} />
         <Label htmlFor={`pop-${children as string}`} className="text-sm font-normal cursor-pointer">{children}</Label>
     </div>
 )

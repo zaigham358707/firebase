@@ -115,14 +115,18 @@ export function SettingsDialog({
                     <SettingSection title="Data Management">
                         <SettingItem label="Clear Local Media" description="This will remove all uploaded files and clips. This action is irreversible.">
                             <Button variant="destructive" onClick={() => {
-                                alert("This feature is not yet implemented.");
+                                localStorage.removeItem('mediaVerseMedia');
+                                localStorage.removeItem('mediaVerseFavs');
+                                localStorage.removeItem('mediaVerseCategories');
+                                window.location.reload();
                             }}>
                                 Clear All Local Data
                             </Button>
                         </SettingItem>
                          <SettingItem label="Reset Settings" description="Restores all settings to their default values.">
                             <Button variant="outline" onClick={() => {
-                                alert("This feature is not yet implemented.");
+                                localStorage.removeItem('mediaVerseSettings');
+                                window.location.reload();
                             }}>
                                 Reset Settings
                             </Button>

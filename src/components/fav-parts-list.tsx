@@ -16,7 +16,7 @@ interface FavPartsListProps {
 export function FavPartsList({ favParts, mediaFiles, onPlayClip, settings }: FavPartsListProps) {
   if (favParts.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
+      <div className="flex flex-col items-center justify-center h-[60vh] text-muted-foreground">
         <Frown className="w-16 h-16 mb-4" />
         <h2 className="text-2xl font-semibold">No favorite clips yet</h2>
         <p>Mark clips in the video player to save them here.</p>
@@ -52,5 +52,3 @@ export function FavPartsList({ favParts, mediaFiles, onPlayClip, settings }: Fav
     </div>
   );
 }
-
-    

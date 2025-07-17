@@ -114,12 +114,14 @@ export function MediaCard({
           <Image
             src={imageSrc}
             alt={title}
-            layout="fill"
-            objectFit={isPlaceholder ? 'contain' : settings.thumbnailFit}
+            fill
+            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
             className={cn(
+              'object-cover',
               settings.enableAnimations && 'transition-transform',
               animationSpeedClass,
-               settings.hoverEffect === 'scale' && 'group-hover:scale-110'
+               settings.hoverEffect === 'scale' && 'group-hover:scale-110',
+               settings.thumbnailFit === 'contain' && 'object-contain'
             )}
             data-ai-hint="media thumbnail"
             unoptimized={isBlobUrl}
@@ -211,5 +213,3 @@ export function MediaCard({
     </Card>
   );
 }
-
-    
