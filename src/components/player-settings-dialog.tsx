@@ -138,13 +138,15 @@ export function SettingsDialog({
 }
 
 const SettingItem = ({label, description, children}: {label: string, description: string, children: React.ReactNode}) => (
-    <div className="flex items-start justify-between">
-        <div className="space-y-1">
+    <div className="flex items-start justify-between gap-4">
+        <div className="space-y-1 flex-1">
             <Label>{label}</Label>
-            <p className="text-sm text-muted-foreground pr-8">{description}</p>
+            <p className="text-sm text-muted-foreground">{description}</p>
         </div>
         <div className="flex-shrink-0 pt-1">
             {children}
         </div>
     </div>
 )
+
+    

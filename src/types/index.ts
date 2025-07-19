@@ -121,4 +121,5 @@ export interface VideoPlayerSettings {
     enableScrollToAdjustVolume: boolean;
     rememberVolume: boolean;
 }
+
     
