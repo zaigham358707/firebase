@@ -243,7 +243,7 @@ export function Dashboard() {
     }
   };
   
-  const processFiles = async (files: File[]) => {
+ const processFiles = async (files: File[]) => {
     if (files.length === 0) return;
     setIsUploading(true);
     
@@ -256,9 +256,11 @@ export function Dashboard() {
 
     setUploadTasks(prev => [...initialTasks, ...prev]);
 
-    const processedFiles = await Promise.all(initialTasks.map(async (task) => {
+    let successfulUploads = 0;
+    
+    for (const task of initialTasks) {
       const file = files.find(f => f.name === task.name);
-      if (!file) return null;
+      if (!file) continue;
 
       try {
         const updateProgress = (progress: number, status?: string) => {
@@ -294,6 +296,7 @@ export function Dashboard() {
             fileType = 'archive';
             updateProgress(100, 'complete');
         } else {
+             fileType = 'document';
              updateProgress(100, 'complete');
         }
         
@@ -306,7 +309,7 @@ export function Dashboard() {
             category: 'Uncategorized',
             tags: ['new', 'local'],
             isFavorite: false,
-            isLocal: true, // Mark as having a valid local blob url
+            isLocal: true,
             rating: 0,
             metadata: {
               size: file.size,
@@ -316,32 +319,33 @@ export function Dashboard() {
             },
         };
         updateProgress(100, 'complete');
-        return newMedia;
+        setMediaFiles(prev => [newMedia, ...prev]);
+        successfulUploads++;
       } catch (error) {
         console.error("File processing failed:", error);
         setUploadTasks(prev => prev.map(t => t.id === task.id ? { ...t, progress: 100, status: 'error' } : t));
-        return null;
       }
-    }));
+    }
     
-    const successfulFiles = processedFiles.filter((f): f is MediaFile => f !== null);
-    if(successfulFiles.length > 0) {
-      setMediaFiles(prev => [...successfulFiles, ...prev]);
+    if (successfulUploads > 0) {
       toast({
-          title: `${successfulFiles.length} file(s) added successfully!`,
+          title: `${successfulUploads} file(s) added successfully!`,
           description: "They are now available in your library.",
       });
     }
 
-    if (successfulFiles.length !== files.length) {
+    if (successfulUploads !== files.length) {
         toast({
             variant: 'destructive',
             title: 'Upload Issue',
-            description: `${files.length - successfulFiles.length} file(s) failed to process.`,
+            description: `${files.length - successfulUploads} file(s) failed to process.`,
         });
     }
-    
-    setIsUploading(false);
+
+    const anyStillUploading = uploadTasks.some(t => t.status !== 'complete' && t.status !== 'error');
+    if (!anyStillUploading) {
+        setIsUploading(false);
+    }
   }
 
   const handleToggleFavorite = React.useCallback((id: string, e?: React.MouseEvent) => {
@@ -649,6 +653,9 @@ export function Dashboard() {
     window.location.reload();
   };
 
+  const inProgressTaskCount = React.useMemo(() => {
+    return uploadTasks.filter(t => t.status !== 'complete' && t.status !== 'error').length;
+  }, [uploadTasks]);
 
   return (
     <DndContext onDragEnd={handleDragEnd} onDragOver={({ over }) => setCategoryToDragOver(over ? String(over.id) : null)}>
@@ -740,9 +747,9 @@ export function Dashboard() {
                       <CheckSquare className="w-4 h-4 mr-2"/>
                       Select
                     </Button>
-                    <Button variant="default" onClick={() => fileInputRef.current?.click()} disabled={isUploading}>
-                      {isUploading ? <Loader2 className="h-4 w-4 mr-2 animate-spin"/> : <Upload className="h-4 w-4 mr-2"/>}
-                      {isUploading ? 'Uploading...' : 'Upload'}
+                    <Button variant="default" onClick={() => fileInputRef.current?.click()}>
+                      {inProgressTaskCount > 0 ? <Loader2 className="h-4 w-4 mr-2 animate-spin"/> : <Upload className="h-4 w-4 mr-2"/>}
+                      {inProgressTaskCount > 0 ? `Uploading (${inProgressTaskCount})` : 'Upload'}
                     </Button>
                      <input
                         type="file"
@@ -750,7 +757,6 @@ export function Dashboard() {
                         onChange={handleFileUpload}
                         className="hidden"
                         multiple
-                        accept="video/*,image/*,audio/*,application/pdf,application/zip,application/x-rar-compressed,application/x-7z-compressed"
                     />
                     
                     <GridSettingsPopover settings={settings} setSettings={setSettings}>
@@ -922,4 +928,5 @@ export function Dashboard() {
 }
 
     
+
 
