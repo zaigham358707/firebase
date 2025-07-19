@@ -17,6 +17,8 @@ interface CellFullscreenPlayerProps {
     updateGridState: (index: number, updates: Partial<VideoCellState>) => void;
     handleSyncAllToTime: (time: number) => void;
     onSnapshot: (index: number) => void;
+    handleMasterPlayPause: (play: boolean) => void;
+    isMasterPlaying: boolean;
 }
 
 const formatTime = (timeInSeconds: number) => {
@@ -27,17 +29,30 @@ const formatTime = (timeInSeconds: number) => {
     return timeString.startsWith('00:') ? timeString.substr(3) : timeString;
 };
 
-export function CellFullscreenPlayer({ mediaCells, initialIndex, onClose, updateGridState, handleSyncAllToTime, onSnapshot }: CellFullscreenPlayerProps) {
+export function CellFullscreenPlayer({ 
+    mediaCells, 
+    initialIndex, 
+    onClose, 
+    updateGridState, 
+    handleSyncAllToTime, 
+    onSnapshot,
+    handleMasterPlayPause,
+    isMasterPlaying
+}: CellFullscreenPlayerProps) {
     const [currentIndex, setCurrentIndex] = React.useState(initialIndex);
-    const currentCell = mediaCells[currentIndex];
-    
-    const [isPlaying, setIsPlaying] = React.useState(currentCell.isPlaying);
-    const [progress, setProgress] = React.useState(currentCell.progress);
-    const [duration, setDuration] = React.useState(currentCell?.duration ?? 0);
     const [showControls, setShowControls] = React.useState(true);
-
+    
     const videoRef = React.useRef<HTMLVideoElement>(null);
     const controlsTimeoutRef = React.useRef<NodeJS.Timeout>();
+
+    const currentCell = mediaCells[currentIndex];
+    const { 
+        progress = 0, 
+        duration = 0, 
+        isPlaying = false, 
+        isMuted = false,
+        volume = 1
+    } = currentCell || {};
     
     const hideControls = React.useCallback(() => {
         if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
@@ -53,11 +68,6 @@ export function CellFullscreenPlayer({ mediaCells, initialIndex, onClose, update
         };
     }, [hideControls, currentIndex]);
 
-    React.useEffect(() => {
-        setIsPlaying(currentCell.isPlaying);
-        setProgress(currentCell.progress);
-    }, [currentIndex, currentCell.isPlaying, currentCell.progress])
-
     const navigate = (direction: 'next' | 'prev') => {
         const newIndex = direction === 'next'
             ? (currentIndex + 1) % mediaCells.length
@@ -72,55 +82,36 @@ export function CellFullscreenPlayer({ mediaCells, initialIndex, onClose, update
             if (e.key === 'Escape') onClose();
             if (e.key === ' ') {
                 e.preventDefault();
-                togglePlay();
+                handleMasterPlayPause(!isMasterPlaying);
             }
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [currentIndex, mediaCells.length]);
+    }, [currentIndex, mediaCells.length, isMasterPlaying]);
 
     React.useEffect(() => {
         const video = videoRef.current;
         if (!video) return;
 
-        const handleLoadedMetadata = () => setDuration(video.duration);
-        const handleTimeUpdate = () => setProgress(video.currentTime);
-        const handlePlay = () => setIsPlaying(true);
-        const handlePause = () => setIsPlaying(false);
-
-        video.addEventListener('loadedmetadata', handleLoadedMetadata);
-        video.addEventListener('timeupdate', handleTimeUpdate);
-        video.addEventListener('play', handlePlay);
-        video.addEventListener('pause', handlePause);
-
+        // Sync the video element's state with the cell's state from props
         if (video.currentTime !== progress) {
           video.currentTime = progress;
         }
-        if (isPlaying) video.play().catch(console.error);
-        else video.pause();
-        
-        return () => {
-            video.removeEventListener('loadedmetadata', handleLoadedMetadata);
-            video.removeEventListener('timeupdate', handleTimeUpdate);
-            video.removeEventListener('play', handlePlay);
-            video.removeEventListener('pause', handlePause);
-            updateGridState(currentCell.originalIndex, { progress: video.currentTime, isPlaying: !video.paused });
-        };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [currentIndex, currentCell.originalIndex]);
-
-    const togglePlay = () => {
-        const video = videoRef.current;
-        if (video) {
-            if (video.paused) video.play();
-            else video.pause();
+        if (isPlaying && video.paused) {
+            video.play().catch(console.error);
+        } else if (!isPlaying && !video.paused) {
+            video.pause();
         }
-    }
+
+    }, [progress, isPlaying, currentIndex]);
 
     const handleProgressChange = (value: number[]) => {
-        if (videoRef.current) videoRef.current.currentTime = value[0];
-        setProgress(value[0]);
+        if (videoRef.current) {
+            const newTime = value[0];
+            videoRef.current.currentTime = newTime;
+            updateGridState(currentCell.originalIndex, { progress: newTime });
+        }
     };
 
     const handleVolumeChange = (value: number[]) => {
@@ -141,7 +132,7 @@ export function CellFullscreenPlayer({ mediaCells, initialIndex, onClose, update
     };
 
     if (!currentCell?.media) return null;
-    const { transform, aspectRatio, isLooping, isMuted, volume } = currentCell;
+    const { transform, aspectRatio, isLooping } = currentCell;
 
     return (
         <motion.div
@@ -164,7 +155,7 @@ export function CellFullscreenPlayer({ mediaCells, initialIndex, onClose, update
                     exit={{ opacity: 0 }}
                     transition={{ duration: 0.2 }}
                     src={currentCell.media.url}
-                    className={cn("w-full h-full", {
+                    className={cn("w-full h-full pointer-events-none", {
                         'object-contain': aspectRatio === 'contain',
                         'object-cover': aspectRatio === 'cover',
                         'object-fill': aspectRatio === 'fill',
@@ -172,9 +163,8 @@ export function CellFullscreenPlayer({ mediaCells, initialIndex, onClose, update
                     style={{
                         transform: `rotate(${transform.rotate}deg) skew(${transform.skew}deg) scale(${transform.scale}) translateX(${transform.translateX}px) translateY(${transform.translateY}px) scaleX(${transform.flipX ? -1 : 1})`,
                     }}
-                    muted={isMuted}
+                    muted // Muting is handled by the grid player's logic
                     loop={isLooping}
-                    onClick={togglePlay}
                 />
             </AnimatePresence>
 
@@ -185,8 +175,11 @@ export function CellFullscreenPlayer({ mediaCells, initialIndex, onClose, update
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
                         transition={{ duration: 0.2 }}
-                        className="absolute inset-0 pointer-events-none"
+                        className="absolute inset-0"
                     >
+                         {/* This div is to capture clicks and prevent them from propagating to the video element */}
+                        <div className="absolute inset-0" onClick={() => handleMasterPlayPause(!isMasterPlaying)} />
+
                         <div className="absolute top-4 left-4 text-white bg-black/30 backdrop-blur-sm rounded-lg p-2 pointer-events-auto">
                            <h3 className="font-bold">{currentCell.media.title}</h3>
                            <p className="text-sm opacity-80">Slot {currentCell.originalIndex + 1}</p>
@@ -200,12 +193,12 @@ export function CellFullscreenPlayer({ mediaCells, initialIndex, onClose, update
                         
                         {mediaCells.length > 1 && (
                             <>
-                            <div className="absolute inset-y-0 left-0 w-1/5 group pointer-events-auto cursor-pointer flex items-center" onClick={() => navigate('prev')}>
+                            <div className="absolute inset-y-0 left-0 w-1/5 group pointer-events-auto cursor-pointer flex items-center" onClick={(e) => { e.stopPropagation(); navigate('prev'); }}>
                                 <Button variant="ghost" size="icon" className="ml-4 text-white bg-black/30 hover:bg-black/60 rounded-full h-12 w-12 opacity-0 group-hover:opacity-100 transition-opacity">
                                     <ChevronLeft className="w-8 h-8"/>
                                 </Button>
                             </div>
-                            <div className="absolute inset-y-0 right-0 w-1/5 group pointer-events-auto cursor-pointer flex items-center justify-end" onClick={() => navigate('next')}>
+                            <div className="absolute inset-y-0 right-0 w-1/5 group pointer-events-auto cursor-pointer flex items-center justify-end" onClick={(e) => { e.stopPropagation(); navigate('next'); }}>
                                 <Button variant="ghost" size="icon" className="mr-4 text-white bg-black/30 hover:bg-black/60 rounded-full h-12 w-12 opacity-0 group-hover:opacity-100 transition-opacity">
                                     <ChevronRight className="w-8 h-8"/>
                                 </Button>
@@ -213,7 +206,7 @@ export function CellFullscreenPlayer({ mediaCells, initialIndex, onClose, update
                             </>
                         )}
                         
-                        <div className="absolute bottom-4 left-4 right-4 z-10 bg-black/30 backdrop-blur-sm rounded-lg p-2 flex flex-col gap-2 shadow-lg pointer-events-auto">
+                        <div className="absolute bottom-4 left-4 right-4 z-10 bg-black/30 backdrop-blur-sm rounded-lg p-2 flex flex-col gap-2 shadow-lg pointer-events-auto" onClick={e => e.stopPropagation()}>
                              <Slider
                                 value={[progress]}
                                 min={currentCell.startTime}
@@ -227,10 +220,10 @@ export function CellFullscreenPlayer({ mediaCells, initialIndex, onClose, update
                                 <Button
                                     variant="ghost"
                                     size="icon"
-                                    onClick={togglePlay}
+                                    onClick={() => handleMasterPlayPause(!isMasterPlaying)}
                                     className="text-white hover:bg-white/20 hover:text-white rounded-full"
                                 >
-                                    {isPlaying ? <Pause className="fill-white" /> : <Play className="fill-white" />}
+                                    {isMasterPlaying ? <Pause className="fill-white" /> : <Play className="fill-white" />}
                                 </Button>
                                 <div className="flex items-center gap-2 w-32">
                                     <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white rounded-full" onClick={toggleMute}>
@@ -272,5 +265,3 @@ export function CellFullscreenPlayer({ mediaCells, initialIndex, onClose, update
         </motion.div>
     );
 }
-
-    

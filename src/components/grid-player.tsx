@@ -202,6 +202,7 @@ export function GridPlayer({ allMediaFiles, processFiles }: { allMediaFiles: Med
     gridState.forEach((cell, index) => {
         if (cell.media) {
             if (activeVideoSlot !== null && activeVideoSlot !== index) {
+              updateGridState(index, { isPlaying: play });
               return;
             }
             updateGridState(index, { isPlaying: play });
@@ -297,6 +298,7 @@ export function GridPlayer({ allMediaFiles, processFiles }: { allMediaFiles: Med
 
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (fullscreenCellIndex !== null) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || (e.target as HTMLElement).closest('[role="dialog"]')) return;
       
       switch(e.key.toLowerCase()) {
@@ -352,7 +354,7 @@ export function GridPlayer({ allMediaFiles, processFiles }: { allMediaFiles: Med
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isMasterPlaying, masterProgress, maxDuration, gridState]);
+  }, [isMasterPlaying, masterProgress, maxDuration, gridState, fullscreenCellIndex]);
 
   const onSnapshot = (index: number) => {
     const video = videoRefs.current[index];
@@ -553,6 +555,8 @@ export function GridPlayer({ allMediaFiles, processFiles }: { allMediaFiles: Med
                 updateGridState={updateGridState}
                 handleSyncAllToTime={handleSyncAllToTime}
                 onSnapshot={onSnapshot}
+                handleMasterPlayPause={handleMasterPlayPause}
+                isMasterPlaying={isMasterPlaying}
             />
         )}
     </div>
@@ -560,5 +564,3 @@ export function GridPlayer({ allMediaFiles, processFiles }: { allMediaFiles: Med
     </DndContext>
   );
 }
-
-    
