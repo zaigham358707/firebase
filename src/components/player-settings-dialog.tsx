@@ -13,12 +13,12 @@ import {
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "./ui/accordion";
 import { MousePointerClick, PlayCircle, Settings, Video } from "lucide-react";
 import type { VideoPlayerSettings } from "@/types";
 import { Slider } from "./ui/slider";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { ScrollArea } from "./ui/scroll-area";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 
 interface PlayerSettingsDialogProps {
   isOpen: boolean;
@@ -39,123 +39,97 @@ export function SettingsDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-md bg-black/80 border-neutral-700 text-white backdrop-blur-md">
+      <DialogContent className="sm:max-w-lg bg-black/80 border-neutral-700 text-white backdrop-blur-md">
         <DialogHeader>
           <DialogTitle>Player Settings</DialogTitle>
           <DialogDescription className="text-neutral-400">
             Customize your video viewing experience.
           </DialogDescription>
         </DialogHeader>
-        <ScrollArea className="max-h-[60vh] pr-4 -mr-4">
-        <Accordion type="multiple" defaultValue={['playback', 'interface', 'gestures']} className="w-full">
-          <AccordionItem value="playback">
-            <AccordionTrigger className="text-sm"><div className="flex items-center gap-2"><PlayCircle className="h-4 w-4"/>Playback</div></AccordionTrigger>
-            <AccordionContent className="pb-3 space-y-4">
-              <div className="flex items-center justify-between">
-                <Label className="font-normal">Autoplay</Label>
-                <Switch checked={settings.autoplay} onCheckedChange={(val) => handleSettingChange('autoplay', val)} />
-              </div>
-              <div className="flex items-center justify-between">
-                <Label className="font-normal">Loop Video</Label>
-                <Switch checked={settings.loop} onCheckedChange={(val) => handleSettingChange('loop', val)} />
-              </div>
-              <div className="flex items-center justify-between">
-                <Label className="font-normal">Start Muted</Label>
-                <Switch checked={settings.startMuted} onCheckedChange={(val) => handleSettingChange('startMuted', val)} />
-              </div>
-              <div className="flex items-center justify-between">
-                <Label className="font-normal">Remember Volume</Label>
-                <Switch checked={settings.rememberVolume} onCheckedChange={(val) => handleSettingChange('rememberVolume', val)} />
-              </div>
-              <div className="space-y-2">
-                <Label>Playback Speed</Label>
-                <Slider value={[settings.defaultPlaybackRate]} onValueChange={(val) => handleSettingChange('defaultPlaybackRate', val[0])} min={0.25} max={2} step={0.25} />
-              </div>
-              <div className="space-y-2">
-                <Label>Default Volume</Label>
-                <Slider value={[settings.defaultVolume]} onValueChange={(val) => handleSettingChange('defaultVolume', val[0])} max={1} step={0.1} />
-              </div>
-              <div className="space-y-2">
-                <Label>Seek Seconds</Label>
-                <Slider value={[settings.seekSeconds]} onValueChange={(val) => handleSettingChange('seekSeconds', val[0])} min={1} max={30} step={1} />
-              </div>
-            </AccordionContent>
-          </AccordionItem>
-          
-          <AccordionItem value="interface">
-            <AccordionTrigger className="text-sm"><div className="flex items-center gap-2"><Settings className="h-4 w-4"/>Interface</div></AccordionTrigger>
-            <AccordionContent className="pb-3 grid grid-cols-2 gap-4">
-              <div className="flex items-center justify-between col-span-2">
-                <Label className="font-normal">Auto-hide Controls</Label>
-                <Switch checked={settings.autoHideControls} onCheckedChange={(val) => handleSettingChange('autoHideControls', val)} />
-              </div>
-              <div className="flex items-center justify-between">
-                <Label className="font-normal">Title</Label>
-                <Switch checked={settings.showTitle} onCheckedChange={(val) => handleSettingChange('showTitle', val)} />
-              </div>
-              <div className="flex items-center justify-between">
-                <Label className="font-normal">Skip Buttons</Label>
-                <Switch checked={settings.showSkipButtons} onCheckedChange={(val) => handleSettingChange('showSkipButtons', val)} />
-              </div>
-              <div className="flex items-center justify-between">
-                <Label className="font-normal">Clip Button</Label>
-                <Switch checked={settings.showClipButton} onCheckedChange={(val) => handleSettingChange('showClipButton', val)} />
-              </div>
-              <div className="flex items-center justify-between">
-                <Label className="font-normal">PiP Button</Label>
-                <Switch checked={settings.showPipButton} onCheckedChange={(val) => handleSettingChange('showPipButton', val)} />
-              </div>
-              <div className="flex items-center justify-between">
-                <Label className="font-normal">Settings Btn</Label>
-                <Switch checked={settings.showSettingsButton} onCheckedChange={(val) => handleSettingChange('showSettingsButton', val)} />
-              </div>
-              <div className="flex items-center justify-between">
-                <Label className="font-normal">Help Button</Label>
-                <Switch checked={settings.showHelpButton} onCheckedChange={(val) => handleSettingChange('showHelpButton', val)} />
-              </div>
-            </AccordionContent>
-          </AccordionItem>
-
-          <AccordionItem value="gestures">
-            <AccordionTrigger className="text-sm"><div className="flex items-center gap-2"><MousePointerClick className="h-4 w-4"/>Gestures</div></AccordionTrigger>
-            <AccordionContent className="pb-3 space-y-4">
-              <div className="flex items-center justify-between">
-                <Label className="font-normal">Single Click Play/Pause</Label>
-                <Switch checked={settings.enableSingleClickPlayPause} onCheckedChange={(val) => handleSettingChange('enableSingleClickPlayPause', val)} />
-              </div>
-              <div className="flex items-center justify-between">
-                <Label className="font-normal">Scroll to Adjust Volume</Label>
-                <Switch checked={settings.enableScrollToAdjustVolume} onCheckedChange={(val) => handleSettingChange('enableScrollToAdjustVolume', val)} />
-              </div>
-              <div className="flex items-center justify-between">
-                <Label className="font-normal">Swipe to Seek</Label>
-                <Switch checked={settings.enableSwipeSeek} onCheckedChange={(val) => handleSettingChange('enableSwipeSeek', val)} />
-              </div>
-              <div className="flex items-center justify-between">
-                <Label className="font-normal">Double-click Fullscreen</Label>
-                <Switch checked={settings.enableDoubleClickFullscreen} onCheckedChange={(val) => handleSettingChange('enableDoubleClickFullscreen', val)} />
-              </div>
-            </AccordionContent>
-          </AccordionItem>
-          
-          <AccordionItem value="quality" className="border-b-0">
-             <AccordionTrigger className="text-sm"><div className="flex items-center gap-2"><Video className="h-4 w-4"/>Quality</div></AccordionTrigger>
-             <AccordionContent className="pb-3 space-y-4">
-                <p className="text-xs text-muted-foreground">Resolution switching is not available for local files.</p>
-                <Select defaultValue="auto" disabled>
-                    <SelectTrigger className="bg-neutral-800 border-neutral-600"><SelectValue/></SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="auto">Auto</SelectItem>
-                        <SelectItem value="1080">1080p</SelectItem>
-                        <SelectItem value="720">720p</SelectItem>
-                        <SelectItem value="480">480p</SelectItem>
-                    </SelectContent>
-                </Select>
-             </AccordionContent>
-          </AccordionItem>
-        </Accordion>
-        </ScrollArea>
-        <DialogFooter>
+        <Tabs defaultValue="playback">
+            <TabsList className="grid w-full grid-cols-4 bg-neutral-800">
+                <TabsTrigger value="playback"><PlayCircle className="h-4 w-4 mr-2"/>Playback</TabsTrigger>
+                <TabsTrigger value="interface"><Settings className="h-4 w-4 mr-2"/>Interface</TabsTrigger>
+                <TabsTrigger value="gestures"><MousePointerClick className="h-4 w-4 mr-2"/>Gestures</TabsTrigger>
+                <TabsTrigger value="quality"><Video className="h-4 w-4 mr-2"/>Quality</TabsTrigger>
+            </TabsList>
+            <ScrollArea className="h-[50vh] pr-4 -mr-4 mt-4">
+                <TabsContent value="playback" className="space-y-6">
+                  <SettingItem label="Autoplay" description="Start playing the video automatically.">
+                    <Switch checked={settings.autoplay} onCheckedChange={(val) => handleSettingChange('autoplay', val)} />
+                  </SettingItem>
+                  <SettingItem label="Loop Video" description="Replay the video from the start when it ends.">
+                    <Switch checked={settings.loop} onCheckedChange={(val) => handleSettingChange('loop', val)} />
+                  </SettingItem>
+                  <SettingItem label="Start Muted" description="Begin playback with the audio muted.">
+                    <Switch checked={settings.startMuted} onCheckedChange={(val) => handleSettingChange('startMuted', val)} />
+                  </SettingItem>
+                  <SettingItem label="Remember Volume" description="Save and restore the volume level between sessions.">
+                    <Switch checked={settings.rememberVolume} onCheckedChange={(val) => handleSettingChange('rememberVolume', val)} />
+                  </SettingItem>
+                  <SettingItem label="Playback Speed" description="Set the default video playback speed.">
+                    <Slider value={[settings.defaultPlaybackRate]} onValueChange={(val) => handleSettingChange('defaultPlaybackRate', val[0])} min={0.25} max={2} step={0.25} />
+                  </SettingItem>
+                  <SettingItem label="Default Volume" description="Set the default volume level for new videos.">
+                    <Slider value={[settings.defaultVolume]} onValueChange={(val) => handleSettingChange('defaultVolume', val[0])} max={1} step={0.1} />
+                  </SettingItem>
+                  <SettingItem label="Seek Seconds" description="How many seconds to jump with arrow keys or skip buttons.">
+                    <Slider value={[settings.seekSeconds]} onValueChange={(val) => handleSettingChange('seekSeconds', val[0])} min={1} max={30} step={1} />
+                  </SettingItem>
+                </TabsContent>
+                 <TabsContent value="interface" className="space-y-6">
+                    <SettingItem label="Auto-hide Controls" description="Automatically hide player controls during playback.">
+                        <Switch checked={settings.autoHideControls} onCheckedChange={(val) => handleSettingChange('autoHideControls', val)} />
+                    </SettingItem>
+                    <SettingItem label="Show Title" description="Display the video title in the top-left corner.">
+                        <Switch checked={settings.showTitle} onCheckedChange={(val) => handleSettingChange('showTitle', val)} />
+                    </SettingItem>
+                    <SettingItem label="Show Skip Buttons" description="Show the forward and backward skip buttons.">
+                        <Switch checked={settings.showSkipButtons} onCheckedChange={(val) => handleSettingChange('showSkipButtons', val)} />
+                    </SettingItem>
+                    <SettingItem label="Show Clip Button" description="Show the button for marking clips.">
+                        <Switch checked={settings.showClipButton} onCheckedChange={(val) => handleSettingChange('showClipButton', val)} />
+                    </SettingItem>
+                    <SettingItem label="Show PiP Button" description="Show the Picture-in-Picture button.">
+                        <Switch checked={settings.showPipButton} onCheckedChange={(val) => handleSettingChange('showPipButton', val)} />
+                    </SettingItem>
+                     <SettingItem label="Show Settings Button" description="Show the settings button in the control bar.">
+                        <Switch checked={settings.showSettingsButton} onCheckedChange={(val) => handleSettingChange('showSettingsButton', val)} />
+                    </SettingItem>
+                    <SettingItem label="Show Help Button" description="Show the help button for keyboard shortcuts.">
+                        <Switch checked={settings.showHelpButton} onCheckedChange={(val) => handleSettingChange('showHelpButton', val)} />
+                    </SettingItem>
+                </TabsContent>
+                 <TabsContent value="gestures" className="space-y-6">
+                    <SettingItem label="Single Click Play/Pause" description="Click anywhere on the video to play or pause.">
+                        <Switch checked={settings.enableSingleClickPlayPause} onCheckedChange={(val) => handleSettingChange('enableSingleClickPlayPause', val)} />
+                    </SettingItem>
+                    <SettingItem label="Double-click Fullscreen" description="Double-click the video to enter/exit fullscreen.">
+                        <Switch checked={settings.enableDoubleClickFullscreen} onCheckedChange={(val) => handleSettingChange('enableDoubleClickFullscreen', val)} />
+                    </SettingItem>
+                    <SettingItem label="Scroll to Adjust Volume" description="Use the mouse wheel over the player to change volume.">
+                        <Switch checked={settings.enableScrollToAdjustVolume} onCheckedChange={(val) => handleSettingChange('enableScrollToAdjustVolume', val)} />
+                    </SettingItem>
+                    <SettingItem label="Swipe to Seek" description="Click and drag horizontally on the video to seek.">
+                        <Switch checked={settings.enableSwipeSeek} onCheckedChange={(val) => handleSettingChange('enableSwipeSeek', val)} />
+                    </SettingItem>
+                </TabsContent>
+                <TabsContent value="quality" className="space-y-6">
+                    <SettingItem label="Default Quality" description="Resolution switching is not available for local files.">
+                        <Select defaultValue="auto" disabled>
+                            <SelectTrigger className="bg-neutral-800 border-neutral-600"><SelectValue/></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="auto">Auto</SelectItem>
+                                <SelectItem value="1080">1080p</SelectItem>
+                                <SelectItem value="720">720p</SelectItem>
+                                <SelectItem value="480">480p</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </SettingItem>
+                </TabsContent>
+            </ScrollArea>
+        </Tabs>
+        <DialogFooter className="mt-4 pt-4 border-t border-neutral-700">
           <Button variant="outline" onClick={onClose}>Close</Button>
         </DialogFooter>
       </DialogContent>
@@ -163,3 +137,14 @@ export function SettingsDialog({
   );
 }
 
+const SettingItem = ({label, description, children}: {label: string, description: string, children: React.ReactNode}) => (
+    <div className="flex items-start justify-between">
+        <div className="space-y-1">
+            <Label>{label}</Label>
+            <p className="text-sm text-muted-foreground pr-8">{description}</p>
+        </div>
+        <div className="flex-shrink-0 pt-1">
+            {children}
+        </div>
+    </div>
+)

@@ -115,13 +115,13 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
     }
   }, [settings]);
 
-   const showFeedback = (icon: FeedbackIconType, duration = 800) => {
+   const showFeedback = React.useCallback((icon: FeedbackIconType, duration = 800) => {
     if (feedbackTimeoutRef.current) clearTimeout(feedbackTimeoutRef.current);
     setFeedbackIcon(icon);
     feedbackTimeoutRef.current = setTimeout(() => {
       setFeedbackIcon(null);
     }, duration);
-  };
+  }, []);
 
   const hideControls = React.useCallback(() => {
     if (!settings.autoHideControls) {
@@ -234,7 +234,7 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
       video.pause();
       showFeedback('pause');
     }
-  }, []);
+  }, [showFeedback]);
 
   const seek = React.useCallback((time: number) => {
     if(videoRef.current) {
@@ -250,7 +250,7 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
       seek(newTime);
       showFeedback(offset > 0 ? 'seekForward' : 'seekBackward');
     }
-  }, [seek]);
+  }, [seek, showFeedback]);
 
    const togglePip = React.useCallback(async () => {
     const video = videoRef.current;
@@ -271,6 +271,19 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
     }
   }, [toast]);
   
+  const toggleFullscreen = React.useCallback(() => {
+    const playerElement = playerRef.current;
+    if (!playerElement) return;
+
+    if (!document.fullscreenElement) {
+      playerElement.requestFullscreen().catch(err => {
+        alert(`Error attempting to enable full-screen mode: ${err.message} (${err.name})`);
+      });
+    } else {
+      document.exitFullscreen();
+    }
+  }, []);
+
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).tagName === 'INPUT') return;
@@ -286,7 +299,7 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [togglePlay, seekRelative, togglePip, settings.seekSeconds, settings.showPipButton, settings.showHelpButton]);
+  }, [togglePlay, seekRelative, togglePip, settings.seekSeconds, settings.showPipButton, settings.showHelpButton, toggleFullscreen]);
 
   
   const handleVolumeChange = (value: number[]) => {
@@ -297,19 +310,6 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
 
   const handleProgressChange = (value: number[]) => {
     seek(value[0]);
-  };
-  
-  const toggleFullscreen = () => {
-    const playerElement = playerRef.current;
-    if (!playerElement) return;
-
-    if (!document.fullscreenElement) {
-      playerElement.requestFullscreen().catch(err => {
-        alert(`Error attempting to enable full-screen mode: ${err.message} (${err.name})`);
-      });
-    } else {
-      document.exitFullscreen();
-    }
   };
   
   const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -566,10 +566,11 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
   );
 }
 
-export const VideoPlayer = React.memo(VideoPlayerComponent);
+const MemoizedVideoPlayer = React.memo(VideoPlayerComponent);
+export { MemoizedVideoPlayer as VideoPlayer };
 
 
-function MarkClipPopover({ media, currentTime, onMarkClip, toast }: {media: MediaFile, currentTime: number, onMarkClip: (clip: Omit<FavPart, 'id'>) => void, toast: any }) {
+const MarkClipPopoverComponent = ({ media, currentTime, onMarkClip, toast }: {media: MediaFile, currentTime: number, onMarkClip: (clip: Omit<FavPart, 'id'>) => void, toast: any }) => {
     const [title, setTitle] = React.useState(media.title);
     const [startTime, setStartTime] = React.useState(currentTime);
     const [endTime, setEndTime] = React.useState(currentTime + 10);
@@ -636,3 +637,5 @@ function MarkClipPopover({ media, currentTime, onMarkClip, toast }: {media: Medi
         </Popover>
     )
 }
+
+const MarkClipPopover = React.memo(MarkClipPopoverComponent);
