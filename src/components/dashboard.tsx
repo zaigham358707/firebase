@@ -50,6 +50,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenu
 import { cn } from "@/lib/utils";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "./ui/alert-dialog";
 import { ManageTagsDialog } from "./manage-tags-dialog";
+import { ManageCategoriesDialog } from "./manage-categories-dialog";
+import { DndContext, useDndMonitor, type DragEndEvent } from "@dnd-kit/core";
 
 async function generateVideoThumbnail(
   file: File,
@@ -189,6 +191,8 @@ export function Dashboard() {
   const [showDeleteConfirm, setShowDeleteConfirm] = React.useState(false);
   const [fileToDelete, setFileToDelete] = React.useState<string | null>(null);
   const [isTagsDialogOpen, setIsTagsDialogOpen] = React.useState(false);
+  const [isCategoriesDialogOpen, setIsCategoriesDialogOpen] = React.useState(false);
+  const [categoryToDragOver, setCategoryToDragOver] = React.useState<string | null>(null);
 
 
   const handleSelectMedia = React.useCallback((media: MediaFile) => {
@@ -197,7 +201,7 @@ export function Dashboard() {
       return;
     }
 
-    if (media.url.startsWith('blob:') && !media.isLocal) {
+    if (!media.isLocal && !media.url) {
         toast({
             variant: "destructive",
             title: "File Source Missing",
@@ -212,7 +216,7 @@ export function Dashboard() {
   const handlePlayClip = React.useCallback((clip: FavPart) => {
     const media = mediaFiles.find(m => m.id === clip.mediaId);
     if (media) {
-      if (media.url.startsWith('blob:') && !media.isLocal) {
+      if (!media.isLocal && !media.url) {
         toast({
             variant: "destructive",
             title: "File Source Missing",
@@ -388,6 +392,25 @@ export function Dashboard() {
     setMediaFiles(prev => prev.map(m => m.id === mediaId ? {...m, category: newCategory} : m));
   };
 
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { over, active } = event;
+    setCategoryToDragOver(null);
+    
+    if (over && over.id.startsWith('category-drop-') && active.id.startsWith('media-')) {
+        const categoryId = String(over.id).replace('category-drop-', '');
+        const mediaId = String(active.id).replace('media-', '');
+        const category = categories.find(c => c.id === categoryId);
+
+        if (category) {
+            handleApplyCategory(mediaId, category.name);
+            toast({
+                title: "Category Updated",
+                description: `Moved to "${category.name}".`,
+            });
+        }
+    }
+  };
+
   const getResolutionValue = (resolution?: string): number => {
     if (!resolution) return 0;
     const parts = resolution.split('x');
@@ -542,8 +565,8 @@ export function Dashboard() {
         localStorage.setItem('mediaVerseSettings', JSON.stringify(settings));
         
         const savableMedia = mediaFiles.map(m => {
-            const { url, ...rest } = m;
-            return rest;
+            const { url, isLocal, ...rest } = m;
+            return { ...rest, url: isLocal ? url : '' };
         });
         localStorage.setItem('mediaVerseMedia', JSON.stringify(savableMedia));
         
@@ -599,9 +622,9 @@ export function Dashboard() {
     toast({ title: `${selectedFileIds.size} files ${favorite ? 'added to' : 'removed from'} favorites.` });
   };
 
-  const handleBatchCategorize = (category: string) => {
-    setMediaFiles(prev => prev.map(f => selectedFileIds.has(f.id) ? { ...f, category: category } : f));
-     toast({ title: `${selectedFileIds.size} files moved to "${category}".` });
+  const handleBatchCategorize = (categoryName: string) => {
+    setMediaFiles(prev => prev.map(f => selectedFileIds.has(f.id) ? { ...f, category: categoryName } : f));
+     toast({ title: `${selectedFileIds.size} files moved to "${categoryName}".` });
   };
 
   const handleBatchTagging = (tagsToAdd: string[], tagsToRemove: string[]) => {
@@ -628,12 +651,16 @@ export function Dashboard() {
 
 
   return (
+    <DndContext onDragEnd={handleDragEnd} onDragOver={({ over }) => setCategoryToDragOver(over ? String(over.id) : null)}>
     <SidebarProvider>
       <MediaVerseSidebar
         activeView={activeView}
         setActiveView={setActiveView}
         categories={categories}
+        setCategories={setCategories}
         onSettingsClick={() => setIsSettingsOpen(true)}
+        onManageCategories={() => setIsCategoriesDialogOpen(true)}
+        categoryToDragOver={categoryToDragOver}
       />
       <SidebarInset>
         {activeView === 'comparison' ? (
@@ -825,8 +852,11 @@ export function Dashboard() {
                       {cat.name}
                     </DropdownMenuItem>
                   ))}
+                   <DropdownMenuItem key="uncategorized" onClick={() => handleBatchCategorize('Uncategorized')}>
+                      Uncategorized
+                    </DropdownMenuItem>
                   {categories.length > 0 && <DropdownMenuSeparator/>}
-                  <DropdownMenuItem>Manage Categories...</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setIsCategoriesDialogOpen(true)}>Manage Categories...</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
 
@@ -860,6 +890,13 @@ export function Dashboard() {
         onApply={handleBatchTagging}
         selectedCount={selectedFileIds.size}
       />
+      
+      <ManageCategoriesDialog
+        isOpen={isCategoriesDialogOpen}
+        onClose={() => setIsCategoriesDialogOpen(false)}
+        categories={categories}
+        setCategories={setCategories}
+      />
 
 
       {mediaForSuggestion && (
@@ -880,7 +917,9 @@ export function Dashboard() {
       <UploadProgress tasks={uploadTasks} onClearCompleted={() => setUploadTasks(tasks => tasks.filter(t => t.status !== 'complete' && t.status !== 'error'))}/>
 
     </SidebarProvider>
+    </DndContext>
   );
 }
 
     
+
