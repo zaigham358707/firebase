@@ -639,3 +639,5 @@ const MarkClipPopoverComponent = ({ media, currentTime, onMarkClip, toast }: {me
 }
 
 const MarkClipPopover = React.memo(MarkClipPopoverComponent);
+
+    
