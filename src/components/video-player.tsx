@@ -131,6 +131,7 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
 
   const isSeekingWithSwipe = React.useRef(false);
   const swipeSeekStartTime = React.useRef(0);
+  const hasDragged = React.useRef(false);
 
 
   const { toast } = useToast();
@@ -174,11 +175,11 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
           switch(settings.onClipEnd) {
             case 'replay':
               video.currentTime = clip.startTime;
-              if (video.paused) video.play();
+              if (video.paused) video.play().catch(console.error);
               break;
             case 'loop':
               video.currentTime = clip.startTime;
-              if (video.paused) video.play();
+              if (video.paused) video.play().catch(console.error);
               break;
             case 'pause':
                video.pause();
@@ -282,7 +283,7 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
     const video = videoRef.current;
     if (!video) return;
     if (video.paused) {
-      video.play();
+      video.play().catch(console.error);
       showFeedback('play');
     } else {
       video.pause();
@@ -368,52 +369,55 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
   };
   
   const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
-    // Only start drag-seek if clicking directly on video, not controls
-    if (e.target === videoRef.current && settings.enableSwipeSeek) {
+    if (e.target === videoRef.current && settings.enableSwipeSeek && e.button === 0) {
         isSeekingWithSwipe.current = true;
         swipeSeekStartTime.current = e.clientX;
+        hasDragged.current = false; 
         if (playerRef.current) playerRef.current.style.cursor = 'ew-resize';
     }
   };
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!isSeekingWithSwipe.current || !videoRef.current) return;
-    const deltaX = e.clientX - swipeSeekStartTime.current;
-    // Debounce or reduce sensitivity of seeking
-    const seekAmount = (deltaX / playerRef.current!.clientWidth) * 30; // Seek 30s across screen
-    const newTime = progress + seekAmount;
-    seek(newTime);
-    swipeSeekStartTime.current = e.clientX; 
+    
+    if (!hasDragged.current && Math.abs(e.clientX - swipeSeekStartTime.current) > 5) {
+       hasDragged.current = true;
+    }
+
+    if (hasDragged.current) {
+      const deltaX = e.clientX - swipeSeekStartTime.current;
+      const seekAmount = (deltaX / playerRef.current!.clientWidth) * 30;
+      const newTime = videoRef.current.currentTime + seekAmount;
+      seek(newTime);
+      swipeSeekStartTime.current = e.clientX; 
+    }
   };
   
-  const handleMouseUp = (e: React.MouseEvent<HTMLDivElement>) => {
+  const handleMouseUp = () => {
     if (isSeekingWithSwipe.current) {
         isSeekingWithSwipe.current = false;
         if (playerRef.current) playerRef.current.style.cursor = 'default';
-        e.stopPropagation(); // Prevent click event after drag
     }
   };
 
   const clickTimeout = React.useRef<NodeJS.Timeout | null>(null);
 
   const handleVideoClick = () => {
-      if (isSeekingWithSwipe.current) return;
+      if (hasDragged.current) return; 
 
       if (clickTimeout.current) {
-          // Double click
           clearTimeout(clickTimeout.current);
           clickTimeout.current = null;
           if (settings.enableDoubleClickFullscreen) {
               toggleFullscreen();
           }
       } else {
-          // Single click
           clickTimeout.current = setTimeout(() => {
               if (settings.enableSingleClickPlayPause) {
                   togglePlay();
               }
               clickTimeout.current = null;
-          }, 250); // 250ms double-click threshold
+          }, 250);
       }
   };
 
@@ -469,11 +473,11 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
       exit="exit"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-sm"
       onMouseMove={(e) => {
+        handleMouseMove(e);
         if (!isSeekingWithSwipe.current) {
             setShowControls(true);
             hideControls();
         }
-        handleMouseMove(e);
       }}
       onClick={(e) => {
           if (e.target === e.currentTarget) {
@@ -494,8 +498,9 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
             <video
               ref={videoRef}
               src={media.url}
-              className={cn("max-w-[100vw] max-h-[100vh] object-contain w-full h-full", settings.enableSwipeSeek && "cursor-pointer")}
+              className={cn("max-w-[100vw] max-h-[100vh] object-contain w-full h-full", settings.enableSingleClickPlayPause && "cursor-pointer")}
               onClick={handleVideoClick}
+              onContextMenu={(e) => e.preventDefault()}
             />
             
             <AnimatePresence>

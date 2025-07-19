@@ -38,8 +38,6 @@ interface GridPlayerControlsProps {
     isFullscreen: boolean;
     snapshotCount: number;
     onOpenGallery: () => void;
-    onSaveState: () => void;
-    onLoadState: () => void;
     onShowHelp: () => void;
     onFrameStep: (direction: number) => void;
 }
@@ -70,8 +68,6 @@ export function GridPlayerControls({
     isFullscreen,
     snapshotCount,
     onOpenGallery,
-    onSaveState,
-    onLoadState,
     onShowHelp,
     onFrameStep
 }: GridPlayerControlsProps) {
@@ -100,8 +96,6 @@ export function GridPlayerControls({
           <div className="flex items-center justify-between">
               {/* Left Group */}
               <div className="flex items-center gap-2 w-64">
-                  <Tooltip><TooltipTrigger asChild><Button onClick={onSaveState} variant="ghost" size="icon"><Save className="h-4 w-4" /></Button></TooltipTrigger><TooltipContent><p>Save Grid State</p></TooltipContent></Tooltip>
-                  <Tooltip><TooltipTrigger asChild><Button onClick={onLoadState} variant="ghost" size="icon"><FolderOpen className="h-4 w-4" /></Button></TooltipTrigger><TooltipContent><p>Load Grid State</p></TooltipContent></Tooltip>
                   <Tooltip><TooltipTrigger asChild><Button onClick={onShowHelp} variant="ghost" size="icon"><HelpCircle className="h-4 w-4" /></Button></TooltipTrigger><TooltipContent><p>Keyboard Shortcuts (?)</p></TooltipContent></Tooltip>
               </div>
 
