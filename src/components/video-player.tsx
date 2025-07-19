@@ -9,7 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import type { MediaFile, FavPart } from "@/types";
+import type { MediaFile, FavPart, VideoPlayerSettings } from "@/types";
 import {
   Play,
   Pause,
@@ -21,53 +21,15 @@ import {
   Scissors,
   X,
   Settings,
-  Repeat,
   PictureInPicture,
   HelpCircle,
   SkipBack,
   SkipForward,
-  PlayCircle,
-  MousePointerClick,
-  ChevronLeft,
-  ChevronRight,
-  Keyboard,
-  Video,
 } from "lucide-react";
-import { Switch } from "./ui/switch";
 import { HelpDialog } from "./help-dialog";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "./ui/accordion";
 import { cn } from "@/lib/utils";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "./ui/select";
+import { SettingsDialog } from "./player-settings-dialog";
 
-
-interface VideoPlayerSettings {
-    autoplay: boolean;
-    startMuted: boolean;
-    defaultVolume: number;
-    loop: boolean;
-    defaultPlaybackRate: number;
-    seekSeconds: number;
-    onClipEnd: 'replay' | 'pause' | 'loop';
-    showTitle: boolean;
-    showSkipButtons: boolean;
-    showPipButton: boolean;
-    showSettingsButton: boolean;
-    showHelpButton: boolean;
-    showClipButton: boolean;
-    autoHideControls: boolean;
-    autoHideDelay: number;
-    enableSwipeSeek: boolean;
-    enableDoubleClickFullscreen: boolean;
-    enableSingleClickPlayPause: boolean;
-    enableScrollToAdjustVolume: boolean;
-    rememberVolume: boolean;
-}
 
 const defaultPlayerSettings: VideoPlayerSettings = {
     autoplay: true,
@@ -113,7 +75,7 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
   const [isFullscreen, setIsFullscreen] = React.useState(false);
   const [showControls, setShowControls] = React.useState(true);
   const [isHelpOpen, setIsHelpOpen] = React.useState(false);
-  const [isPip, setIsPip] = React.useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = React.useState(false);
   const controlsTimeoutRef = React.useRef<NodeJS.Timeout>();
   const [settings, setSettings] = React.useState<VideoPlayerSettings>(() => {
     if (typeof window === 'undefined') return defaultPlayerSettings;
@@ -132,15 +94,13 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
   const isSeekingWithSwipe = React.useRef(false);
   const swipeSeekStartTime = React.useRef(0);
   const hasDragged = React.useRef(false);
+  const clickTimeout = React.useRef<NodeJS.Timeout | null>(null);
 
 
   const { toast } = useToast();
 
   React.useEffect(() => {
-    // When the player mounts, disable scrolling on the body
     document.body.style.overflow = 'hidden';
-    
-    // When the player unmounts, re-enable scrolling
     return () => {
       document.body.style.overflow = 'auto';
     };
@@ -163,6 +123,17 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
     }, duration);
   };
 
+  const hideControls = React.useCallback(() => {
+    if (!settings.autoHideControls) {
+      setShowControls(true);
+      return;
+    }
+    if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
+    controlsTimeoutRef.current = setTimeout(() => {
+        if(isPlaying) setShowControls(false);
+    }, settings.autoHideDelay);
+  }, [isPlaying, settings.autoHideControls, settings.autoHideDelay]);
+
   React.useEffect(() => {
     const video = videoRef.current;
     if (video) {
@@ -174,9 +145,6 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
         if (clip && currentTime >= clip.endTime) {
           switch(settings.onClipEnd) {
             case 'replay':
-              video.currentTime = clip.startTime;
-              if (video.paused) video.play().catch(console.error);
-              break;
             case 'loop':
               video.currentTime = clip.startTime;
               if (video.paused) video.play().catch(console.error);
@@ -200,19 +168,16 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
 
       const handlePlay = () => setIsPlaying(true);
       const handlePause = () => setIsPlaying(false);
-      const handleEnterPip = () => setIsPip(true);
-      const handleLeavePip = () => setIsPip(false);
 
       video.addEventListener("timeupdate", updateProgress);
       video.addEventListener("loadedmetadata", setVideoDuration);
       video.addEventListener("durationchange", setVideoDuration);
       video.addEventListener("play", handlePlay);
       video.addEventListener("pause", handlePause);
-      video.addEventListener("enterpictureinpicture", handleEnterPip);
-      video.addEventListener("leavepictureinpicture", handleLeavePip);
       
-      if (settings.autoplay) {
-        video.play().catch(() => setIsPlaying(false));
+      const playPromise = settings.autoplay ? video.play() : Promise.resolve();
+      if(playPromise !== undefined) {
+        playPromise.catch(() => setIsPlaying(false));
       } else {
         setIsPlaying(false);
       }
@@ -229,40 +194,22 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
         }
       }
 
+      hideControls();
+
       return () => {
         video.removeEventListener("timeupdate", updateProgress);
         video.removeEventListener("loadedmetadata", setVideoDuration);
         video.removeEventListener("durationchange", setVideoDuration);
         video.removeEventListener("play", handlePlay);
         video.removeEventListener("pause", handlePause);
-        video.removeEventListener("enterpictureinpicture", handleEnterPip);
-        video.removeEventListener("leavepictureinpicture", handleLeavePip);
       };
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [media.url, clip, settings.autoplay, settings.loop, settings.defaultPlaybackRate, settings.startMuted, settings.onClipEnd, settings.rememberVolume]);
 
-  const hideControls = React.useCallback(() => {
-    if (!settings.autoHideControls) {
-      setShowControls(true);
-      return;
-    }
-    if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
-    controlsTimeoutRef.current = setTimeout(() => {
-        if(isPlaying) setShowControls(false);
-    }, settings.autoHideDelay);
-  }, [isPlaying, settings.autoHideControls, settings.autoHideDelay]);
   
   React.useEffect(() => {
-    hideControls();
-    return () => {
-        if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
-    }
-  }, [isPlaying, hideControls]);
-  
-  React.useEffect(() => {
-    const handleFullscreenChange = () => {
-      setIsFullscreen(!!document.fullscreenElement);
-    };
+    const handleFullscreenChange = () => setIsFullscreen(!!document.fullscreenElement);
     document.addEventListener('fullscreenchange', handleFullscreenChange);
     return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
   }, []);
@@ -271,9 +218,7 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
       const video = videoRef.current;
       if (!video) return;
       const effectiveVolume = isMuted ? 0 : volume;
-      if (video.volume !== effectiveVolume) {
-        video.volume = effectiveVolume;
-      }
+      if (video.volume !== effectiveVolume) video.volume = effectiveVolume;
       if (settings.rememberVolume) {
           localStorage.setItem('videoPlayerVolume', String(volume));
       }
@@ -307,10 +252,9 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
     }
   }, [seek]);
 
-   const togglePip = async () => {
+   const togglePip = React.useCallback(async () => {
     const video = videoRef.current;
     if (!video) return;
-
     try {
         if (document.pictureInPictureElement) {
             await document.exitPictureInPicture();
@@ -325,7 +269,7 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
             description: "Could not enter or exit Picture-in-Picture mode.",
         });
     }
-  };
+  }, [toast]);
   
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -342,7 +286,7 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [togglePlay, seekRelative, settings.seekSeconds, settings.showPipButton, settings.showHelpButton]);
+  }, [togglePlay, seekRelative, togglePip, settings.seekSeconds, settings.showPipButton, settings.showHelpButton]);
 
   
   const handleVolumeChange = (value: number[]) => {
@@ -399,8 +343,6 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
         if (playerRef.current) playerRef.current.style.cursor = 'default';
     }
   };
-
-  const clickTimeout = React.useRef<NodeJS.Timeout | null>(null);
 
   const handleVideoClick = () => {
       if (hasDragged.current) return; 
@@ -601,11 +543,9 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
                         toast={toast} 
                       />}
                       
-                      {settings.showSettingsButton && (
-                        <SettingsPopover settings={settings} setSettings={setSettings} onTogglePip={togglePip} isPip={isPip} onHelpClick={() => setIsHelpOpen(true)}>
-                            <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white rounded-full" onClick={e => e.stopPropagation()}><Settings /></Button>
-                        </SettingsPopover>
-                      )}
+                      {settings.showPipButton && <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white rounded-full" onClick={(e) => {e.stopPropagation(); togglePip()}}><PictureInPicture /></Button>}
+
+                      {settings.showSettingsButton && <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white rounded-full" onClick={(e) => { e.stopPropagation(); setIsSettingsOpen(true); }}><Settings /></Button>}
 
                       {settings.showHelpButton && <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white rounded-full" onClick={(e) => {e.stopPropagation(); setIsHelpOpen(true)}}><HelpCircle /></Button>}
                       <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white rounded-full" onClick={(e) => {e.stopPropagation(); toggleFullscreen()}}>
@@ -621,6 +561,7 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
         </motion.div>
     </motion.div>
     <HelpDialog isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
+    <SettingsDialog isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} settings={settings} setSettings={setSettings} />
     </>
   );
 }
@@ -691,140 +632,6 @@ function MarkClipPopover({ media, currentTime, onMarkClip, toast }: {media: Medi
                     </div>
                     <Button type="submit">Save Clip</Button>
                 </form>
-            </PopoverContent>
-        </Popover>
-    )
-}
-
-function SettingsPopover({ children, settings, setSettings, onTogglePip, isPip, onHelpClick }: { children: React.ReactNode, settings: VideoPlayerSettings, setSettings: (settings: VideoPlayerSettings) => void, onTogglePip: () => void, isPip: boolean, onHelpClick: () => void }) {
-    
-    const handleSettingChange = <K extends keyof VideoPlayerSettings>(key: K, value: VideoPlayerSettings[K]) => {
-        setSettings({ ...settings, [key]: value });
-    };
-
-    return (
-        <Popover>
-            <PopoverTrigger asChild>{children}</PopoverTrigger>
-            <PopoverContent align="end" side="top" className="w-80 p-0 bg-black/60 border-neutral-700 text-white backdrop-blur-md" onClick={e => e.stopPropagation()}>
-                <div className="p-3">
-                    <h4 className="font-medium leading-none">Player Settings</h4>
-                    <p className="text-sm text-muted-foreground">Customize your viewing experience.</p>
-                </div>
-                <Accordion type="multiple" defaultValue={['playback']} className="w-full">
-                    <AccordionItem value="playback">
-                         <AccordionTrigger className="px-3 text-sm"><div className="flex items-center gap-2"><PlayCircle className="h-4 w-4"/>Playback</div></AccordionTrigger>
-                         <AccordionContent className="px-3 pb-3 space-y-4">
-                            <div className="flex items-center justify-between">
-                                <Label className="font-normal">Autoplay</Label>
-                                <Switch checked={settings.autoplay} onCheckedChange={(val) => handleSettingChange('autoplay', val)} />
-                            </div>
-                            <div className="flex items-center justify-between">
-                                <Label className="font-normal">Loop</Label>
-                                <Switch checked={settings.loop} onCheckedChange={(val) => handleSettingChange('loop', val)} />
-                            </div>
-                             <div className="flex items-center justify-between">
-                                <Label className="font-normal">Start Muted</Label>
-                                <Switch checked={settings.startMuted} onCheckedChange={(val) => handleSettingChange('startMuted', val)} />
-                            </div>
-                             <div className="flex items-center justify-between">
-                                <Label className="font-normal">Remember Volume</Label>
-                                <Switch checked={settings.rememberVolume} onCheckedChange={(val) => handleSettingChange('rememberVolume', val)} />
-                            </div>
-                            <div className="space-y-2">
-                                <Label>Playback Speed</Label>
-                                <Slider value={[settings.defaultPlaybackRate]} onValueChange={(val) => handleSettingChange('defaultPlaybackRate', val[0])} min={0.25} max={2} step={0.25} />
-                            </div>
-                            <div className="space-y-2">
-                                <Label>Default Volume</Label>
-                                <Slider value={[settings.defaultVolume]} onValueChange={(val) => handleSettingChange('defaultVolume', val[0])} max={1} step={0.1} />
-                            </div>
-                            <div className="space-y-2">
-                                <Label>Seek Seconds</Label>
-                                <Slider value={[settings.seekSeconds]} onValueChange={(val) => handleSettingChange('seekSeconds', val[0])} min={1} max={30} step={1} />
-                            </div>
-                         </AccordionContent>
-                    </AccordionItem>
-                     <AccordionItem value="interface">
-                         <AccordionTrigger className="px-3 text-sm"><div className="flex items-center gap-2"><Settings className="h-4 w-4"/>Interface</div></AccordionTrigger>
-                         <AccordionContent className="px-3 pb-3 grid grid-cols-2 gap-4">
-                            <div className="flex items-center justify-between col-span-2">
-                                <Label className="font-normal">Auto-hide Controls</Label>
-                                <Switch checked={settings.autoHideControls} onCheckedChange={(val) => handleSettingChange('autoHideControls', val)} />
-                            </div>
-                            <div className="flex items-center justify-between">
-                                <Label className="font-normal">Title</Label>
-                                <Switch checked={settings.showTitle} onCheckedChange={(val) => handleSettingChange('showTitle', val)} />
-                            </div>
-                             <div className="flex items-center justify-between">
-                                <Label className="font-normal">Skip Buttons</Label>
-                                <Switch checked={settings.showSkipButtons} onCheckedChange={(val) => handleSettingChange('showSkipButtons', val)} />
-                            </div>
-                            <div className="flex items-center justify-between">
-                                <Label className="font-normal">Clip Button</Label>
-                                <Switch checked={settings.showClipButton} onCheckedChange={(val) => handleSettingChange('showClipButton', val)} />
-                            </div>
-                             <div className="flex items-center justify-between">
-                                <Label className="font-normal">PiP Button</Label>
-                                <Switch checked={settings.showPipButton} onCheckedChange={(val) => handleSettingChange('showPipButton', val)} />
-                            </div>
-                             <div className="flex items-center justify-between">
-                                <Label className="font-normal">Settings Btn</Label>
-                                <Switch checked={settings.showSettingsButton} onCheckedChange={(val) => handleSettingChange('showSettingsButton', val)} />
-                            </div>
-                             <div className="flex items-center justify-between">
-                                <Label className="font-normal">Help Button</Label>
-                                <Switch checked={settings.showHelpButton} onCheckedChange={(val) => handleSettingChange('showHelpButton', val)} />
-                            </div>
-                            {settings.showPipButton && (
-                                <div className="flex items-center justify-between">
-                                    <Label className="font-normal">Picture-in-Picture</Label>
-                                    <Switch checked={isPip} onCheckedChange={onTogglePip} />
-                                </div>
-                            )}
-                         </AccordionContent>
-                    </AccordionItem>
-                    <AccordionItem value="gestures">
-                         <AccordionTrigger className="px-3 text-sm"><div className="flex items-center gap-2"><MousePointerClick className="h-4 w-4"/>Gestures</div></AccordionTrigger>
-                         <AccordionContent className="px-3 pb-3 space-y-4">
-                            <div className="flex items-center justify-between">
-                                <Label className="font-normal">Single Click Play/Pause</Label>
-                                <Switch checked={settings.enableSingleClickPlayPause} onCheckedChange={(val) => handleSettingChange('enableSingleClickPlayPause', val)} />
-                            </div>
-                             <div className="flex items-center justify-between">
-                                <Label className="font-normal">Scroll to Adjust Volume</Label>
-                                <Switch checked={settings.enableScrollToAdjustVolume} onCheckedChange={(val) => handleSettingChange('enableScrollToAdjustVolume', val)} />
-                            </div>
-                            <div className="flex items-center justify-between">
-                                <Label className="font-normal">Swipe to Seek</Label>
-                                <Switch checked={settings.enableSwipeSeek} onCheckedChange={(val) => handleSettingChange('enableSwipeSeek', val)} />
-                            </div>
-                            <div className="flex items-center justify-between">
-                                <Label className="font-normal">Double-click Fullscreen</Label>
-                                <Switch checked={settings.enableDoubleClickFullscreen} onCheckedChange={(val) => handleSettingChange('enableDoubleClickFullscreen', val)} />
-                            </div>
-                         </AccordionContent>
-                    </AccordionItem>
-                     <AccordionItem value="quality">
-                         <AccordionTrigger className="px-3 text-sm"><div className="flex items-center gap-2"><Video className="h-4 w-4"/>Quality</div></AccordionTrigger>
-                         <AccordionContent className="px-3 pb-3 space-y-4">
-                            <p className="text-xs text-muted-foreground">Resolution switching is not available for local files.</p>
-                            <Select defaultValue="auto" disabled>
-                                <SelectTrigger><SelectValue/></SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="auto">Auto</SelectItem>
-                                    <SelectItem value="1080">1080p</SelectItem>
-                                    <SelectItem value="720">720p</SelectItem>
-                                    <SelectItem value="480">480p</SelectItem>
-                                </SelectContent>
-                            </Select>
-                         </AccordionContent>
-                    </AccordionItem>
-                    <AccordionItem value="keyboard">
-                         <AccordionTrigger className="px-3 text-sm" onClick={(e) => {e.preventDefault(); onHelpClick();}}>
-                             <div className="flex items-center gap-2"><Keyboard className="h-4 w-4"/>Keyboard Shortcuts</div>
-                         </AccordionTrigger>
-                    </AccordionItem>
-                </Accordion>
             </PopoverContent>
         </Popover>
     )

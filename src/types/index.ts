@@ -99,4 +99,26 @@ export interface UploadTask {
     status: 'starting' | 'analyzing' | 'processing thumbnail' | 'complete' | 'error';
 }
 
+export interface VideoPlayerSettings {
+    autoplay: boolean;
+    startMuted: boolean;
+    defaultVolume: number;
+    loop: boolean;
+    defaultPlaybackRate: number;
+    seekSeconds: number;
+    onClipEnd: 'replay' | 'pause' | 'loop';
+    showTitle: boolean;
+    showSkipButtons: boolean;
+    showPipButton: boolean;
+    showSettingsButton: boolean;
+    showHelpButton: boolean;
+    showClipButton: boolean;
+    autoHideControls: boolean;
+    autoHideDelay: number;
+    enableSwipeSeek: boolean;
+    enableDoubleClickFullscreen: boolean;
+    enableSingleClickPlayPause: boolean;
+    enableScrollToAdjustVolume: boolean;
+    rememberVolume: boolean;
+}
     

@@ -191,7 +191,7 @@ export function Dashboard() {
   const [isTagsDialogOpen, setIsTagsDialogOpen] = React.useState(false);
 
 
-  const handleSelectMedia = (media: MediaFile) => {
+  const handleSelectMedia = React.useCallback((media: MediaFile) => {
     if (isSelectionMode) {
       handleToggleSelection(media.id);
       return;
@@ -207,9 +207,9 @@ export function Dashboard() {
     }
     setSelectedClip(null);
     setSelectedMedia(media);
-  }
+  }, [isSelectionMode, toast]);
 
-  const handlePlayClip = (clip: FavPart) => {
+  const handlePlayClip = React.useCallback((clip: FavPart) => {
     const media = mediaFiles.find(m => m.id === clip.mediaId);
     if (media) {
       if (media.url.startsWith('blob:') && !media.isLocal) {
@@ -223,12 +223,12 @@ export function Dashboard() {
       setSelectedClip(clip);
       setSelectedMedia(media);
     }
-  }
+  }, [mediaFiles, toast]);
 
-  const handleClosePlayer = () => {
+  const handleClosePlayer = React.useCallback(() => {
     setSelectedMedia(null);
     setSelectedClip(null);
-  }
+  }, []);
 
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = event.target.files;
@@ -340,31 +340,31 @@ export function Dashboard() {
     setIsUploading(false);
   }
 
-  const handleToggleFavorite = (id: string, e?: React.MouseEvent) => {
+  const handleToggleFavorite = React.useCallback((id: string, e?: React.MouseEvent) => {
     e?.stopPropagation();
     setMediaFiles((prev) =>
       prev.map((file) =>
         file.id === id ? { ...file, isFavorite: !file.isFavorite } : file
       )
     );
-  };
+  }, []);
 
-  const handleRatingChange = (id: string, rating: number, e?: React.MouseEvent) => {
+  const handleRatingChange = React.useCallback((id: string, rating: number, e?: React.MouseEvent) => {
     e?.stopPropagation();
     setMediaFiles((prev) => 
       prev.map((file) => file.id === id ? { ...file, rating } : file)
     );
-  }
+  }, []);
 
-  const handleTitleChange = (id: string, newTitle: string) => {
+  const handleTitleChange = React.useCallback((id: string, newTitle: string) => {
     setMediaFiles(prev => prev.map(m => m.id === id ? {...m, title: newTitle} : m));
-  };
+  }, []);
   
-  const handleDeleteFile = (id: string) => {
+  const handleDeleteFile = React.useCallback((id: string) => {
     setMediaFiles(prev => prev.filter(f => f.id !== id));
     setFavParts(prev => prev.filter(p => p.mediaId !== id));
     toast({ title: "File deleted." });
-  };
+  }, [toast]);
   
   const handleConfirmDelete = () => {
     if (fileToDelete) {
@@ -380,9 +380,9 @@ export function Dashboard() {
   };
 
 
-  const handleMarkClip = (clip: Omit<FavPart, 'id'>) => {
+  const handleMarkClip = React.useCallback((clip: Omit<FavPart, 'id'>) => {
     setFavParts(prev => [...prev, { ...clip, id: `fav-${Date.now()}` }]);
-  };
+  }, []);
 
   const handleApplyCategory = (mediaId: string, newCategory: string) => {
     setMediaFiles(prev => prev.map(m => m.id === mediaId ? {...m, category: newCategory} : m));

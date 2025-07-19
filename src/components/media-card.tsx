@@ -67,7 +67,7 @@ const formatDuration = (seconds?: number) => {
     return new Date(seconds * 1000).toISOString().substr(14, 5);
 }
 
-export function MediaCard({
+const MediaCardComponent = ({
   media,
   layout = "grid",
   settings,
@@ -79,7 +79,7 @@ export function MediaCard({
   isSelectionMode,
   selectedFileIds,
   onToggleSelection
-}: MediaCardProps) {
+}: MediaCardProps) => {
   const { id, type, title, isFavorite, category, rating = 0 } = media;
   const [isEditingTitle, setIsEditingTitle] = React.useState(false);
   const [newTitle, setNewTitle] = React.useState(title);
@@ -367,4 +367,4 @@ export function MediaCard({
   );
 }
 
-    
+export const MediaCard = React.memo(MediaCardComponent);

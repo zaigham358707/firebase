@@ -75,7 +75,6 @@ export function MediaGrid({
       {mediaFiles.map((media, index) => (
         <motion.div
           key={media.id}
-          layout
           initial={{ opacity: 0, scale: layout === 'grid' ? 0.9 : 1 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: settings.enableAnimations ? animationSpeed : 0, delay: settings.enableAnimations ? index * 0.02 : 0 }}
