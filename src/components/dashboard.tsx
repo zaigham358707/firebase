@@ -4,8 +4,6 @@
 import * as React from "react";
 import {
   SidebarProvider,
-  Sidebar,
-  SidebarContent,
   SidebarInset,
 } from "@/components/ui/sidebar";
 import { MediaVerseSidebar } from "@/components/sidebar";
@@ -22,10 +20,8 @@ import {
   Video,
   ImageIcon,
   Music,
-  FileText,
-  Archive,
-  ArrowUpDown,
   Filter,
+  ArrowUpDown,
   CheckSquare,
   BadgePlus,
   Trash2,
@@ -36,6 +32,7 @@ import {
 import { AnimatePresence, motion } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
 import type { MediaFile, Category, FavPart, AppSettings, View, UploadTask } from "@/types";
+import { useMediaState } from "@/hooks/use-media-state";
 
 import { MediaGrid } from "./media-grid";
 import { FavPartsList } from "./fav-parts-list";
@@ -51,7 +48,8 @@ import { cn } from "@/lib/utils";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "./ui/alert-dialog";
 import { ManageTagsDialog } from "./manage-tags-dialog";
 import { ManageCategoriesDialog } from "./manage-categories-dialog";
-import { DndContext, useDndMonitor, type DragEndEvent } from "@dnd-kit/core";
+import { DndContext, type DragEndEvent } from "@dnd-kit/core";
+
 
 async function generateVideoThumbnail(
   file: File,
@@ -98,7 +96,6 @@ async function generateVideoThumbnail(
             if (ctx) {
                 ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
                 onProgress(90);
-                // Return as data URL for localStorage persistence
                 resolve({
                     thumbnailUrl: canvas.toDataURL('image/jpeg', 0.8), 
                     resolution,
@@ -123,26 +120,6 @@ async function generateVideoThumbnail(
     });
 }
 
-
-const defaultSettings: AppSettings = {
-    theme: 'dark',
-    cardSize: 'medium',
-    showTags: true,
-    showSize: true,
-    showDate: true,
-    showResolution: true,
-    showDuration: true,
-    showCategory: false,
-    showFavoriteIcon: true,
-    cardStyle: 'default',
-    hoverEffect: 'glow',
-    animationSpeed: 'normal',
-    enableAnimations: true,
-    defaultSort: 'createdAt-desc',
-    thumbnailFit: 'cover',
-    showRating: true,
-};
-
 const sortOptions = [
     { value: 'createdAt-desc', label: 'Newest First' },
     { value: 'createdAt-asc', label: 'Oldest First' },
@@ -153,9 +130,9 @@ const sortOptions = [
     { value: 'rating-desc', label: 'Rating (Highest)' },
     { value: 'rating-asc', label: 'Rating (Lowest)' },
     { value: 'duration-desc', label: 'Duration (Longest)' },
-    { value: 'duration-asc', label: 'Duration (Shortest)' },
-    { value: 'resolution-desc', label: 'Resolution (Highest)' },
-    { value: 'resolution-asc', label: 'Resolution (Lowest)' },
+    { value: 'duration-asc', 'label': 'Duration (Shortest)' },
+    { value: 'resolution-desc', 'label': 'Resolution (Highest)' },
+    { value: 'resolution-asc', 'label': 'Resolution (Lowest)' },
 ];
 
 const filterOptions = [
@@ -166,23 +143,31 @@ const filterOptions = [
 ];
 
 export function Dashboard() {
-  const [mediaFiles, setMediaFiles] = React.useState<MediaFile[]>([]);
-  const [categories, setCategories] = React.useState<Category[]>([]);
-  const [favParts, setFavParts] = React.useState<FavPart[]>([]);
+  const {
+    mediaFiles,
+    setMediaFiles,
+    categories,
+    setCategories,
+    favParts,
+    setFavParts,
+    settings,
+    setSettings,
+    filteredMedia,
+    activeView, 
+    setActiveView,
+    searchQuery,
+    setSearchQuery,
+    filterType,
+    setFilterType,
+  } = useMediaState();
 
-  const [activeView, setActiveView] = React.useState<View>("dashboard");
+  const [layout, setLayout] = React.useState<"grid" | "list">("grid");
   const [selectedMedia, setSelectedMedia] = React.useState<MediaFile | null>(null);
   const [selectedClip, setSelectedClip] = React.useState<FavPart | null>(null);
   const [mediaForSuggestion, setMediaForSuggestion] = React.useState<MediaFile | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = React.useState(false);
-  const [settings, setSettings] = React.useState<AppSettings>(defaultSettings);
   const [uploadTasks, setUploadTasks] = React.useState<UploadTask[]>([]);
-  const [isUploading, setIsUploading] = React.useState(false);
 
-
-  const [searchQuery, setSearchQuery] = React.useState("");
-  const [filterType, setFilterType] = React.useState<"all" | "video" | "image" | "audio" | "document" | "archive">("all");
-  const [layout, setLayout] = React.useState<"grid" | "list">("grid");
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
@@ -194,29 +179,29 @@ export function Dashboard() {
   const [isCategoriesDialogOpen, setIsCategoriesDialogOpen] = React.useState(false);
   const [categoryToDragOver, setCategoryToDragOver] = React.useState<string | null>(null);
 
-
   const handleSelectMedia = React.useCallback((media: MediaFile) => {
     if (isSelectionMode) {
       handleToggleSelection(media.id);
       return;
     }
 
-    if (!media.isLocal && !media.url) {
+    const mediaToPlay = mediaFiles.find(f => f.id === media.id);
+    if (!mediaToPlay?.url) {
         toast({
             variant: "destructive",
             title: "File Source Missing",
-            description: "Please re-upload this file to play it. Local files are not persisted across sessions.",
+            description: "Please re-upload this file to play it.",
         });
         return;
     }
     setSelectedClip(null);
-    setSelectedMedia(media);
-  }, [isSelectionMode, toast]);
+    setSelectedMedia(mediaToPlay);
+  }, [isSelectionMode, mediaFiles, toast]);
 
   const handlePlayClip = React.useCallback((clip: FavPart) => {
     const media = mediaFiles.find(m => m.id === clip.mediaId);
     if (media) {
-      if (!media.isLocal && !media.url) {
+      if (!media.url) {
         toast({
             variant: "destructive",
             title: "File Source Missing",
@@ -245,7 +230,6 @@ export function Dashboard() {
   
  const processFiles = async (files: File[]) => {
     if (files.length === 0) return;
-    setIsUploading(true);
     
     const initialTasks: UploadTask[] = files.map(file => ({
       id: `upload-${file.name}-${Date.now()}`,
@@ -309,7 +293,6 @@ export function Dashboard() {
             category: 'Uncategorized',
             tags: ['new', 'local'],
             isFavorite: false,
-            isLocal: true,
             rating: 0,
             metadata: {
               size: file.size,
@@ -326,26 +309,6 @@ export function Dashboard() {
         setUploadTasks(prev => prev.map(t => t.id === task.id ? { ...t, progress: 100, status: 'error' } : t));
       }
     }
-    
-    if (successfulUploads > 0) {
-      toast({
-          title: `${successfulUploads} file(s) added successfully!`,
-          description: "They are now available in your library.",
-      });
-    }
-
-    if (successfulUploads !== files.length) {
-        toast({
-            variant: 'destructive',
-            title: 'Upload Issue',
-            description: `${files.length - successfulUploads} file(s) failed to process.`,
-        });
-    }
-
-    const anyStillUploading = uploadTasks.some(t => t.status !== 'complete' && t.status !== 'error');
-    if (!anyStillUploading) {
-        setIsUploading(false);
-    }
   }
 
   const handleToggleFavorite = React.useCallback((id: string, e?: React.MouseEvent) => {
@@ -355,24 +318,24 @@ export function Dashboard() {
         file.id === id ? { ...file, isFavorite: !file.isFavorite } : file
       )
     );
-  }, []);
+  }, [setMediaFiles]);
 
   const handleRatingChange = React.useCallback((id: string, rating: number, e?: React.MouseEvent) => {
     e?.stopPropagation();
     setMediaFiles((prev) => 
       prev.map((file) => file.id === id ? { ...file, rating } : file)
     );
-  }, []);
+  }, [setMediaFiles]);
 
   const handleTitleChange = React.useCallback((id: string, newTitle: string) => {
     setMediaFiles(prev => prev.map(m => m.id === id ? {...m, title: newTitle} : m));
-  }, []);
+  }, [setMediaFiles]);
   
   const handleDeleteFile = React.useCallback((id: string) => {
     setMediaFiles(prev => prev.filter(f => f.id !== id));
     setFavParts(prev => prev.filter(p => p.mediaId !== id));
     toast({ title: "File deleted." });
-  }, [toast]);
+  }, [setMediaFiles, setFavParts, toast]);
   
   const handleConfirmDelete = () => {
     if (fileToDelete) {
@@ -387,10 +350,9 @@ export function Dashboard() {
     setShowDeleteConfirm(false);
   };
 
-
   const handleMarkClip = React.useCallback((clip: Omit<FavPart, 'id'>) => {
     setFavParts(prev => [...prev, { ...clip, id: `fav-${Date.now()}` }]);
-  }, []);
+  }, [setFavParts]);
 
   const handleApplyCategory = (mediaId: string, newCategory: string) => {
     setMediaFiles(prev => prev.map(m => m.id === mediaId ? {...m, category: newCategory} : m));
@@ -415,104 +377,6 @@ export function Dashboard() {
     }
   };
 
-  const getResolutionValue = (resolution?: string): number => {
-    if (!resolution) return 0;
-    const parts = resolution.split('x');
-    if (parts.length !== 2) return 0;
-    return parseInt(parts[0]) * parseInt(parts[1]);
-  };
-
-  const filteredMedia = React.useMemo(() => {
-    let media = [...mediaFiles];
-
-    // Main View Filter
-    if (activeView === "favorites") {
-      media = media.filter((file) => file.isFavorite);
-    } else if (typeof activeView === "object" && "id" in activeView) {
-      media = media.filter((file) => file.category === activeView.name);
-    } else if (typeof activeView === 'string' && activeView !== 'dashboard' && activeView !== 'comparison') {
-        let smartFilteredMedia = [...media];
-        switch(activeView) {
-            case 'recent':
-                smartFilteredMedia.sort((a,b) => new Date(b.metadata.createdAt).getTime() - new Date(a.metadata.createdAt).getTime());
-                media = smartFilteredMedia.slice(0, 20); // Show 20 most recent
-                break;
-            case 'large-files':
-                smartFilteredMedia.sort((a, b) => b.metadata.size - a.metadata.size);
-                media = smartFilteredMedia.filter(f => f.metadata.size > 10 * 1024 * 1024); // > 10MB
-                break;
-            case 'untagged':
-                 media = smartFilteredMedia.filter(f => f.tags.length === 0 || (f.tags.length === 2 && f.tags.includes('new') && f.tags.includes('local')));
-                break;
-            case 'duplicates':
-                const seen = new Set();
-                const duplicates = new Set();
-                smartFilteredMedia.forEach(f => {
-                    const key = `${f.title}|${f.metadata.size}`;
-                    if (seen.has(key)) {
-                        duplicates.add(key);
-                    }
-                    seen.add(key);
-                });
-                media = smartFilteredMedia.filter(f => duplicates.has(`${f.title}|${f.metadata.size}`));
-                break;
-        }
-    }
-
-    // Type Filter
-    if (filterType !== "all") {
-      media = media.filter((file) => file.type === filterType);
-    }
-
-    // Search Query Filter
-    if (searchQuery) {
-        media = media.filter(file =>
-            file.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            file.tags.some(tag => tag.toLowerCase().includes(searchQuery.toLowerCase()))
-        );
-    }
-    
-    // Sorting Logic
-    const [sortBy, sortOrder] = settings.defaultSort.split('-');
-    media.sort((a, b) => {
-        let valA, valB;
-        switch(sortBy) {
-            case 'title':
-                valA = a.title.toLowerCase();
-                valB = b.title.toLowerCase();
-                break;
-            case 'size':
-                valA = a.metadata.size;
-                valB = b.metadata.size;
-                break;
-            case 'rating':
-                valA = a.rating || 0;
-                valB = b.rating || 0;
-                break;
-            case 'duration':
-                valA = a.metadata.duration || 0;
-                valB = b.metadata.duration || 0;
-                break;
-            case 'resolution':
-                valA = getResolutionValue(a.metadata.resolution);
-                valB = getResolutionValue(b.metadata.resolution);
-                break;
-            case 'createdAt':
-            default:
-                valA = new Date(a.metadata.createdAt).getTime();
-                valB = new Date(b.metadata.createdAt).getTime();
-                break;
-        }
-
-        if (valA < valB) return sortOrder === 'asc' ? -1 : 1;
-        if (valA > valB) return sortOrder === 'asc' ? 1 : -1;
-        return 0;
-    });
-
-
-    return media;
-  }, [activeView, mediaFiles, filterType, searchQuery, settings.defaultSort]);
-  
   const resetFilters = () => {
     setActiveView('dashboard');
     setFilterType('all');
@@ -535,53 +399,6 @@ export function Dashboard() {
   
   const isFilteredView = activeView !== 'dashboard' || filterType !== 'all' || searchQuery !== '';
   
-  // Load state from localStorage on initial mount
-  React.useEffect(() => {
-    try {
-        const savedSettings = localStorage.getItem('mediaVerseSettings');
-        if (savedSettings) {
-            setSettings(JSON.parse(savedSettings));
-        }
-
-        const savedMedia = localStorage.getItem('mediaVerseMedia');
-        if (savedMedia) {
-            const loadedMedia = JSON.parse(savedMedia) as MediaFile[];
-            setMediaFiles(loadedMedia.map(m => ({ ...m, url: '', isLocal: false })));
-        }
-
-        const savedFavs = localStorage.getItem('mediaVerseFavs');
-        if (savedFavs) {
-            setFavParts(JSON.parse(savedFavs));
-        }
-
-        const savedCategories = localStorage.getItem('mediaVerseCategories');
-        if (savedCategories) {
-            setCategories(JSON.parse(savedCategories));
-        }
-    } catch (error) {
-        console.error("Failed to load state from localStorage", error);
-    }
-  }, []);
-
-  // Save state to localStorage whenever it changes
-  React.useEffect(() => {
-    try {
-        localStorage.setItem('mediaVerseSettings', JSON.stringify(settings));
-        
-        const savableMedia = mediaFiles.map(m => {
-            const { url, isLocal, ...rest } = m;
-            return { ...rest, url: isLocal ? url : '' };
-        });
-        localStorage.setItem('mediaVerseMedia', JSON.stringify(savableMedia));
-        
-        localStorage.setItem('mediaVerseFavs', JSON.stringify(favParts));
-        localStorage.setItem('mediaVerseCategories', JSON.stringify(categories));
-    } catch (error) {
-        console.error("Failed to save state to localStorage", error);
-    }
-  }, [settings, mediaFiles, favParts, categories]);
-
-
   React.useEffect(() => {
     document.documentElement.className = settings.theme;
   }, [settings.theme]);
@@ -664,7 +481,6 @@ export function Dashboard() {
         activeView={activeView}
         setActiveView={setActiveView}
         categories={categories}
-        setCategories={setCategories}
         onSettingsClick={() => setIsSettingsOpen(true)}
         onManageCategories={() => setIsCategoriesDialogOpen(true)}
         categoryToDragOver={categoryToDragOver}
@@ -679,7 +495,7 @@ export function Dashboard() {
         <>
             <div className="h-16 flex flex-row items-center justify-between border-b px-4 lg:px-6 bg-card sticky top-0 z-10">
               <div className="flex items-center gap-4">
-                <h1 className="text-lg font-headline font-semibold">{getHeaderTitle()}</h1>
+                <h1 className="text-xl font-headline font-semibold tracking-tight">{getHeaderTitle()}</h1>
                 <AnimatePresence>
                 {filteredMedia.length > 0 && (
                   <motion.div initial={{opacity: 0}} animate={{opacity: 1}} exit={{opacity: 0}}>
@@ -692,7 +508,7 @@ export function Dashboard() {
                 
                     <div className="relative w-full max-w-sm hidden md:block">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input type="search" placeholder="Search files..." className="pl-9 bg-background focus:border-primary transition-colors" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+                        <Input type="search" placeholder="Search files, tags..." className="pl-9 bg-background/80 focus:bg-background transition-colors" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
                     </div>
 
                     <DropdownMenu>
@@ -763,13 +579,9 @@ export function Dashboard() {
                         <Button variant="ghost" size="icon"><SlidersHorizontal /></Button>
                     </GridSettingsPopover>
 
-                    <Button variant="destructive" size="sm" onClick={handleDeleteData}>
-                      <Trash2 className="w-4 h-4 mr-2"/>
-                      Delete Data
-                    </Button>
               </div>
             </div>
-            <div className="p-4 lg:p-6 bg-background">
+            <div className="p-4 lg:p-6 bg-background/50">
               <AnimatePresence mode="wait">
                 <motion.div
                   key={activeView === 'dashboard' ? `${filterType}-${searchQuery}` : (typeof activeView === 'string' ? `${activeView}-${searchQuery}` : `${activeView.id}-${searchQuery}`)}
@@ -902,8 +714,33 @@ export function Dashboard() {
         onClose={() => setIsCategoriesDialogOpen(false)}
         categories={categories}
         setCategories={setCategories}
-      />
+        onAutoCategorize={(keywords) => {
+            const keywordList = keywords.split('\n').map(k => k.trim()).filter(Boolean);
+            if(keywordList.length === 0) return;
 
+            const newCategories = new Set(categories.map(c => c.name));
+            keywordList.forEach(keyword => newCategories.add(keyword));
+            
+            setCategories(Array.from(newCategories).map((name, i) => ({
+                id: categories.find(c => c.name === name)?.id || `cat-${Date.now()}-${i}`,
+                name: name,
+                count: 0
+            })).sort((a,b) => a.name.localeCompare(b.name)));
+
+            setMediaFiles(prev => prev.map(file => {
+                const matchingKeyword = keywordList.find(keyword => file.title.toLowerCase().includes(keyword.toLowerCase()));
+                if (matchingKeyword) {
+                    return { ...file, category: matchingKeyword };
+                }
+                return file;
+            }));
+
+            toast({
+                title: "Auto-Categorization Complete",
+                description: `Scanned files for ${keywordList.length} keywords.`
+            })
+        }}
+      />
 
       {mediaForSuggestion && (
         <CategorySuggestion
@@ -918,6 +755,7 @@ export function Dashboard() {
         onClose={() => setIsSettingsOpen(false)}
         settings={settings}
         setSettings={setSettings}
+        onDeleteData={handleDeleteData}
       />
       
       <UploadProgress tasks={uploadTasks} onClearCompleted={() => setUploadTasks(tasks => tasks.filter(t => t.status !== 'complete' && t.status !== 'error'))}/>

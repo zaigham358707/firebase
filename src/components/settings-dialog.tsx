@@ -18,6 +18,7 @@ import { Separator } from "./ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "./ui/scroll-area";
 import type { AppSettings } from "@/types";
+import { Trash2 } from "lucide-react";
 
 
 interface SettingsDialogProps {
@@ -25,6 +26,7 @@ interface SettingsDialogProps {
   onClose: () => void;
   settings: AppSettings;
   setSettings: (settings: AppSettings) => void;
+  onDeleteData: () => void;
 }
 
 type SettingsKey = keyof AppSettings;
@@ -34,6 +36,7 @@ export function SettingsDialog({
   onClose,
   settings,
   setSettings,
+  onDeleteData,
 }: SettingsDialogProps) {
 
   const handleSettingChange = (key: SettingsKey, value: any) => {
@@ -114,13 +117,9 @@ export function SettingsDialog({
                  </TabsContent>
                  <TabsContent value="advanced" className="space-y-6">
                     <SettingSection title="Data Management">
-                        <SettingItem label="Clear Local Media" description="This will remove all uploaded files and clips. This action is irreversible.">
-                            <Button variant="destructive" onClick={() => {
-                                localStorage.removeItem('mediaVerseMedia');
-                                localStorage.removeItem('mediaVerseFavs');
-                                localStorage.removeItem('mediaVerseCategories');
-                                window.location.reload();
-                            }}>
+                        <SettingItem label="Clear Local Data" description="This will remove all uploaded files, clips, and categories. This action is irreversible.">
+                            <Button variant="destructive" onClick={onDeleteData}>
+                                <Trash2 className="w-4 h-4 mr-2"/>
                                 Clear All Local Data
                             </Button>
                         </SettingItem>
@@ -147,7 +146,7 @@ export function SettingsDialog({
 
 const SettingSection = ({ title, children }: {title: string, children: React.ReactNode}) => (
     <div className="space-y-4">
-        <h3 className="text-lg font-semibold">{title}</h3>
+        <h3 className="text-lg font-headline font-semibold">{title}</h3>
         <Separator />
         <div className="space-y-4">
             {children}
@@ -170,6 +169,6 @@ const SettingItem = ({label, description, children}: {label: string, description
 const SwitchWithLabel = ({checked, onCheckedChange, children}: {checked: boolean, onCheckedChange: (val: boolean) => void, children: React.ReactNode}) => (
     <div className="flex items-center space-x-2">
         <Switch id={children as string} checked={checked} onCheckedChange={onCheckedChange} />
-        <Label htmlFor={children as string}>{children}</Label>
+        <Label htmlFor={children as string} className="cursor-pointer">{children}</Label>
     </div>
 )

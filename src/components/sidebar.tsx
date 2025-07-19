@@ -11,10 +11,7 @@ import {
   SidebarMenu,
   SidebarMenuItem,
   SidebarMenuButton,
-  SidebarSeparator,
   SidebarFooter,
-  SidebarGroup,
-  SidebarGroupLabel,
 } from "@/components/ui/sidebar";
 import {
   Accordion,
@@ -23,16 +20,18 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { MediaVerseLogo } from "./media-verse-logo";
-import { Home, Star, Film, Folder, Settings, Search, Plus, Bot, FileVideo, FileImage, FileAudio, FileText, Archive, Clock, Sparkles, Copy, Tags, BarChart2, LayoutGrid, ChevronDown } from "lucide-react";
+import { Home, Star, Film, Folder, Settings, LayoutGrid, Clock, Sparkles, Copy, Tags, Bot, ChevronDown, PlusCircle } from "lucide-react";
 import type { Category, View } from "@/types";
-import { Button } from "./ui/button";
-import { Input } from "./ui/input";
+import { useDroppable } from "@dnd-kit/core";
+import { cn } from "@/lib/utils";
 
 interface MediaVerseSidebarProps {
   activeView: View;
   setActiveView: Dispatch<SetStateAction<View>>;
   categories: Category[];
   onSettingsClick: () => void;
+  onManageCategories: () => void;
+  categoryToDragOver: string | null;
 }
 
 export function MediaVerseSidebar({
@@ -40,6 +39,8 @@ export function MediaVerseSidebar({
   setActiveView,
   categories,
   onSettingsClick,
+  onManageCategories,
+  categoryToDragOver
 }: MediaVerseSidebarProps) {
   const isViewActive = (view: View) => {
     if (typeof view === "string" && typeof activeView === "string") {
@@ -87,7 +88,7 @@ export function MediaVerseSidebar({
           </SidebarMenuItem>
         </SidebarMenu>
         
-        <Accordion type="multiple" defaultValue={['collections', 'smart']} className="w-full">
+        <Accordion type="multiple" defaultValue={['collections', 'smart', 'categories']} className="w-full">
             <AccordionItem value="collections" className="border-none">
                 <AccordionTrigger className="px-2 text-xs font-semibold text-muted-foreground uppercase hover:no-underline justify-start gap-1 group-data-[collapsible=icon]:hidden">
                     <ChevronDown className="w-4 h-4 transition-transform duration-200 [&[data-state=open]]:-rotate-90"/> Collections
@@ -130,7 +131,7 @@ export function MediaVerseSidebar({
             
             <AccordionItem value="smart" className="border-none">
                 <AccordionTrigger className="px-2 text-xs font-semibold text-muted-foreground uppercase hover:no-underline justify-start gap-1 group-data-[collapsible=icon]:hidden">
-                    <ChevronDown className="w-4 h-4 transition-transform duration-200 [&[data-state=open]]:-rotate-90"/> Smart
+                    <ChevronDown className="w-4 h-4 transition-transform duration-200 [&[data-state=open]]:-rotate-90"/> Smart Filters
                 </AccordionTrigger>
                 <AccordionContent className="p-0 pl-2">
                      <SidebarMenu>
@@ -161,12 +162,49 @@ export function MediaVerseSidebar({
                     </SidebarMenu>
                 </AccordionContent>
             </AccordionItem>
+            
+            <AccordionItem value="categories" className="border-none">
+                <AccordionTrigger className="px-2 text-xs font-semibold text-muted-foreground uppercase hover:no-underline justify-start gap-1 group-data-[collapsible=icon]:hidden">
+                    <ChevronDown className="w-4 h-4 transition-transform duration-200 [&[data-state=open]]:-rotate-90"/> Categories
+                </AccordionTrigger>
+                <AccordionContent className="p-0 pl-2">
+                     <SidebarMenu>
+                        {categories.map(category => {
+                           const {setNodeRef} = useDroppable({
+                                id: `category-drop-${category.id}`,
+                           });
+                           const isDragOver = categoryToDragOver === `category-drop-${category.id}`;
+                           return (
+                                <SidebarMenuItem key={category.id} ref={setNodeRef}>
+                                  <SidebarMenuButton 
+                                    onClick={() => setActiveView(category)}
+                                    isActive={isViewActive(category)}
+                                    tooltip={category.name}
+                                    className={cn(isDragOver && "bg-primary/20 text-primary-foreground")}>
+                                    <Folder /><span>{category.name}</span>
+                                  </SidebarMenuButton>
+                                </SidebarMenuItem>
+                           )
+                        })}
+                        <SidebarMenuItem>
+                            <SidebarMenuButton onClick={onManageCategories} className="text-muted-foreground hover:text-foreground">
+                                <PlusCircle className="text-green-500" />
+                                <span>Manage Categories</span>
+                            </SidebarMenuButton>
+                        </SidebarMenuItem>
+                        <SidebarMenuItem>
+                            <SidebarMenuButton className="text-muted-foreground hover:text-foreground">
+                                <Bot />
+                                <span>AI Suggestions</span>
+                            </SidebarMenuButton>
+                        </SidebarMenuItem>
+                    </SidebarMenu>
+                </AccordionContent>
+            </AccordionItem>
         </Accordion>
-
       </SidebarContent>
 
       <SidebarFooter className="p-4 mt-auto group-data-[collapsible=icon]:hidden">
-        <SidebarSeparator className="my-4"/>
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton tooltip="Settings" onClick={onSettingsClick}>

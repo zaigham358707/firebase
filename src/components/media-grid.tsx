@@ -6,6 +6,7 @@ import { MediaCard } from "./media-card";
 import type { MediaFile, AppSettings } from "@/types";
 import { cn } from "@/lib/utils";
 import { Frown } from "lucide-react";
+import React from "react";
 
 interface MediaGridProps {
   mediaFiles: MediaFile[];
@@ -22,7 +23,7 @@ interface MediaGridProps {
   onToggleSelection: (id: string) => void;
 }
 
-export function MediaGrid({
+const MediaGridComponent = ({
   mediaFiles,
   layout = "grid",
   settings,
@@ -35,7 +36,7 @@ export function MediaGrid({
   isSelectionMode,
   selectedFileIds,
   onToggleSelection
-}: MediaGridProps) {
+}: MediaGridProps) => {
   if (mediaFiles.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center h-[60vh] text-muted-foreground gap-4">
@@ -99,4 +100,4 @@ export function MediaGrid({
   );
 }
 
-    
+export const MediaGrid = React.memo(MediaGridComponent);
