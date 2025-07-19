@@ -617,6 +617,15 @@ export function Dashboard() {
     toast({ title: `Tags updated for ${selectedFileIds.size} files.`});
     setIsTagsDialogOpen(false);
   };
+  
+  const handleDeleteData = () => {
+    localStorage.removeItem('mediaVerseSettings');
+    localStorage.removeItem('mediaVerseMedia');
+    localStorage.removeItem('mediaVerseFavs');
+    localStorage.removeItem('mediaVerseCategories');
+    window.location.reload();
+  };
+
 
   return (
     <SidebarProvider>
@@ -720,6 +729,11 @@ export function Dashboard() {
                     <GridSettingsPopover settings={settings} setSettings={setSettings}>
                         <Button variant="ghost" size="icon"><SlidersHorizontal /></Button>
                     </GridSettingsPopover>
+
+                    <Button variant="destructive" size="sm" onClick={handleDeleteData}>
+                      <Trash2 className="w-4 h-4 mr-2"/>
+                      Delete Data
+                    </Button>
               </div>
             </div>
             <div className="p-4 lg:p-6 bg-background">
