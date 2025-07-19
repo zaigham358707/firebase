@@ -76,7 +76,7 @@ export function SettingsDialog({
                         </SettingItem>
                     </SettingSection>
                      <SettingSection title="Animations">
-                        <SettingItem label="Enable Animations" description="Toggle all UI animations.">
+                        <SettingItem label="Enable Animations" description="Toggle all UI animations for a faster experience.">
                              <Switch
                                 checked={settings.enableAnimations}
                                 onCheckedChange={(value) => handleSettingChange('enableAnimations', value)}
@@ -87,6 +87,7 @@ export function SettingsDialog({
                                 value={settings.animationSpeed} 
                                 onValueChange={(value) => handleSettingChange('animationSpeed', value as 'fast'|'normal'|'slow')}
                                 className="flex gap-4"
+                                disabled={!settings.enableAnimations}
                             >
                                 <div className="flex items-center space-x-2"><RadioGroupItem value="slow" id="speed-slow" /><Label htmlFor="speed-slow">Slow</Label></div>
                                 <div className="flex items-center space-x-2"><RadioGroupItem value="normal" id="speed-normal" /><Label htmlFor="speed-normal">Normal</Label></div>

@@ -365,6 +365,6 @@ const MediaCardComponent = ({
     </Card>
     </DropdownMenu>
   );
-}
+};
 
 export const MediaCard = React.memo(MediaCardComponent);
