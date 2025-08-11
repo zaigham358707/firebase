@@ -215,6 +215,7 @@ export function Dashboard() {
 
     setSelectedClip(null);
     setSelectedMedia(mediaToPlay);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSelectionMode, mediaFiles, toast, settings.openInExternalPlayer]);
 
   const handlePlayClip = React.useCallback((clip: FavPart) => {
@@ -377,9 +378,9 @@ export function Dashboard() {
     setFavParts(prev => [...prev, { ...clip, id: `fav-${Date.now()}` }]);
   }, [setFavParts]);
 
-  const handleApplyCategory = (mediaId: string, newCategory: string) => {
+  const handleApplyCategory = React.useCallback((mediaId: string, newCategory: string) => {
     setMediaFiles(prev => prev.map(m => m.id === mediaId ? {...m, category: newCategory} : m));
-  };
+  }, [setMediaFiles]);
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { over, active } = event;
