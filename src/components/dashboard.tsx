@@ -27,7 +27,10 @@ import {
   Trash2,
   Star,
   Folder,
-  X
+  X,
+  Smartphone,
+  ChevronDown,
+  FolderUp,
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
@@ -43,7 +46,7 @@ import { SettingsDialog } from "./settings-dialog";
 import { GridSettingsPopover } from "./grid-settings-popover";
 import { GridPlayer } from "./grid-player";
 import { UploadProgress } from "./upload-progress";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, DropdownMenuItem, DropdownMenuSeparator } from "./ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from "./ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "./ui/alert-dialog";
 import { ManageTagsDialog } from "./manage-tags-dialog";
@@ -140,6 +143,7 @@ const filterOptions = [
     { value: 'video', label: 'Video', icon: Video },
     { value: 'image', label: 'Image', icon: ImageIcon },
     { value: 'audio', label: 'Audio', icon: Music },
+    { value: 'short-form', label: 'Short-form', icon: Smartphone },
 ];
 
 export function Dashboard() {
@@ -169,6 +173,7 @@ export function Dashboard() {
   const [uploadTasks, setUploadTasks] = React.useState<UploadTask[]>([]);
 
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const folderInputRef = React.useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
   const [isSelectionMode, setIsSelectionMode] = React.useState(false);
@@ -225,6 +230,9 @@ export function Dashboard() {
     await processFiles(Array.from(files));
      if (fileInputRef.current) {
         fileInputRef.current.value = "";
+    }
+     if (folderInputRef.current) {
+        folderInputRef.current.value = "";
     }
   };
   
@@ -475,6 +483,7 @@ export function Dashboard() {
   }, [uploadTasks]);
 
   return (
+    <>
     <DndContext onDragEnd={handleDragEnd} onDragOver={({ over }) => setCategoryToDragOver(over ? String(over.id) : null)}>
     <SidebarProvider>
       <MediaVerseSidebar
@@ -522,6 +531,7 @@ export function Dashboard() {
                             <DropdownMenuRadioGroup value={filterType} onValueChange={(v) => setFilterType(v as typeof filterType)}>
                                 {filterOptions.map(option => (
                                     <DropdownMenuRadioItem key={option.value} value={option.value}>
+                                        {option.icon && React.createElement(option.icon, {className: "w-4 h-4 mr-2"})}
                                         {option.label}
                                     </DropdownMenuRadioItem>
                                 ))}
@@ -563,16 +573,41 @@ export function Dashboard() {
                       <CheckSquare className="w-4 h-4 mr-2"/>
                       Select
                     </Button>
-                    <Button variant="default" onClick={() => fileInputRef.current?.click()}>
-                      {inProgressTaskCount > 0 ? <Loader2 className="h-4 w-4 mr-2 animate-spin"/> : <Upload className="h-4 w-4 mr-2"/>}
-                      {inProgressTaskCount > 0 ? `Uploading (${inProgressTaskCount})` : 'Upload'}
-                    </Button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                         <Button variant="default">
+                           {inProgressTaskCount > 0 ? <Loader2 className="h-4 w-4 mr-2 animate-spin"/> : <Upload className="h-4 w-4 mr-2"/>}
+                           {inProgressTaskCount > 0 ? `Uploading (${inProgressTaskCount})` : 'Upload'}
+                           <ChevronDown className="w-4 h-4 ml-2"/>
+                         </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => fileInputRef.current?.click()}>
+                              <Upload className="w-4 h-4 mr-2"/>
+                              Upload Files
+                          </DropdownMenuItem>
+                           <DropdownMenuItem onClick={() => folderInputRef.current?.click()}>
+                              <FolderUp className="w-4 h-4 mr-2"/>
+                              Upload Folder
+                          </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+
                      <input
                         type="file"
                         ref={fileInputRef}
                         onChange={handleFileUpload}
                         className="hidden"
                         multiple
+                    />
+                     <input
+                        type="file"
+                        ref={folderInputRef}
+                        onChange={handleFileUpload}
+                        className="hidden"
+                        multiple
+                        webkitdirectory=""
+                        mozdirectory=""
                     />
                     
                     <GridSettingsPopover settings={settings} setSettings={setSettings}>
@@ -762,5 +797,6 @@ export function Dashboard() {
 
     </SidebarProvider>
     </DndContext>
+    </>
   );
 }

@@ -24,6 +24,8 @@ const defaultSettings: AppSettings = {
     showRating: true,
 };
 
+type FilterType = "all" | "video" | "image" | "audio" | "document" | "archive" | "short-form";
+
 export function useMediaState() {
   const [mediaFiles, setMediaFiles] = React.useState<MediaFile[]>([]);
   const [categories, setCategories] = React.useState<Category[]>([]);
@@ -31,7 +33,7 @@ export function useMediaState() {
   const [settings, setSettings] = React.useState<AppSettings>(defaultSettings);
   const [activeView, setActiveView] = React.useState<View>("dashboard");
   const [searchQuery, setSearchQuery] = React.useState("");
-  const [filterType, setFilterType] = React.useState<"all" | "video" | "image" | "audio" | "document" | "archive">("all");
+  const [filterType, setFilterType] = React.useState<FilterType>("all");
   const { toast } = useToast();
 
   // Load state from localStorage on initial mount
@@ -95,6 +97,16 @@ export function useMediaState() {
     if (parts.length !== 2) return 0;
     return parseInt(parts[0]) * parseInt(parts[1]);
   };
+  
+  const isShortForm = (resolution?: string): boolean => {
+    if (!resolution) return false;
+    const parts = resolution.split('x');
+    if (parts.length !== 2) return false;
+    const width = parseInt(parts[0]);
+    const height = parseInt(parts[1]);
+    if (isNaN(width) || isNaN(height)) return false;
+    return height > width;
+  };
 
   const filteredMedia = React.useMemo(() => {
     let media = [...mediaFiles];
@@ -134,7 +146,9 @@ export function useMediaState() {
     }
 
     // Type Filter
-    if (filterType !== "all") {
+    if (filterType === 'short-form') {
+      media = media.filter(file => file.type === 'video' && isShortForm(file.metadata.resolution));
+    } else if (filterType !== "all") {
       media = media.filter((file) => file.type === filterType);
     }
 
@@ -201,6 +215,6 @@ export function useMediaState() {
     searchQuery,
     setSearchQuery,
     filterType,
-    setFilterType,
+    setFilterType: setFilterType as React.Dispatch<React.SetStateAction<"all" | "video" | "image" | "audio" | "document" | "archive" | "short-form">>,
   }
 }
