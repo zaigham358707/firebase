@@ -190,7 +190,7 @@ export function Dashboard() {
     }
 
     const mediaToPlay = mediaFiles.find(f => f.id === media.id);
-    if (!mediaToPlay?.url) {
+    if (!mediaToPlay?.url && mediaToPlay?.isLocal) {
         toast({
             variant: "destructive",
             title: "File Source Missing",
@@ -200,9 +200,15 @@ export function Dashboard() {
     }
     
     if (settings.openInExternalPlayer) {
-      // Browser security will prevent direct opening of file:// URLs.
-      // This will open blob/http URLs in a new tab.
-      window.open(mediaToPlay.url, '_blank');
+      if (mediaToPlay?.url) {
+        window.open(mediaToPlay.url, '_blank');
+      } else {
+         toast({
+            variant: "destructive",
+            title: "Cannot Open File",
+            description: "No valid URL found for this local file.",
+        });
+      }
       return;
     }
 
@@ -213,7 +219,7 @@ export function Dashboard() {
   const handlePlayClip = React.useCallback((clip: FavPart) => {
     const media = mediaFiles.find(m => m.id === clip.mediaId);
     if (media) {
-      if (!media.url) {
+      if (!media.url && media.isLocal) {
         toast({
             variant: "destructive",
             title: "File Source Missing",
@@ -304,6 +310,7 @@ export function Dashboard() {
             type: fileType,
             title: file.name,
             url: URL.createObjectURL(file),
+            isLocal: true,
             thumbnailUrl: thumbnailUrl,
             category: 'Uncategorized',
             tags: ['new', 'local'],

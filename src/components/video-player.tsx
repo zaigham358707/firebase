@@ -564,7 +564,7 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
     <SettingsDialog isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} settings={settings} setSettings={setSettings} />
     </>
   );
-}
+};
 
 const MemoizedVideoPlayer = React.memo(VideoPlayerComponent);
 export { MemoizedVideoPlayer as VideoPlayer };
