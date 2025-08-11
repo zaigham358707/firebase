@@ -97,6 +97,7 @@ const MediaCardComponent = ({
   }
 
   const imageSrc = media.thumbnailUrl || 'https://placehold.co/600x400.png';
+  const isBlobUrl = imageSrc.startsWith('blob:') || imageSrc.startsWith('data:');
   const isPlaceholder = imageSrc.includes('placehold.co');
 
   const cardStyleClasses = {
@@ -187,7 +188,7 @@ const MediaCardComponent = ({
                                'object-cover',
                                settings.thumbnailFit === 'contain' && 'object-contain'
                             )}
-                            unoptimized={!isPlaceholder}
+                            unoptimized={isBlobUrl}
                           />
                           {type === 'video' && <Video className="absolute bottom-1 right-1 h-3 w-3 text-white/80"/>}
                           {type === 'image' && <ImageIcon className="absolute bottom-1 right-1 h-3 w-3 text-white/80"/>}
@@ -242,7 +243,7 @@ const MediaCardComponent = ({
                isSelectionMode && 'opacity-60'
             )}
             data-ai-hint="media thumbnail"
-            unoptimized={!isPlaceholder}
+            unoptimized={isBlobUrl}
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-70 group-hover:opacity-100" />
             

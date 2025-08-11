@@ -143,6 +143,7 @@ const filterOptions = [
     { value: 'video', label: 'Video', icon: Video },
     { value: 'image', label: 'Image', icon: ImageIcon },
     { value: 'audio', label: 'Audio', icon: Music },
+    { value: 'short-form', label: 'Short-form', icon: Smartphone },
 ];
 
 export function Dashboard() {
