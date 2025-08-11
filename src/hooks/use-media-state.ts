@@ -22,6 +22,7 @@ const defaultSettings: AppSettings = {
     defaultSort: 'createdAt-desc',
     thumbnailFit: 'cover',
     showRating: true,
+    openInExternalPlayer: false,
 };
 
 type FilterType = "all" | "video" | "image" | "audio" | "document" | "archive" | "short-form";
@@ -41,7 +42,7 @@ export function useMediaState() {
     try {
         const savedSettings = localStorage.getItem('mediaVerseSettings');
         if (savedSettings) {
-            setSettings(JSON.parse(savedSettings));
+            setSettings({ ...defaultSettings, ...JSON.parse(savedSettings) });
         }
 
         const savedMedia = localStorage.getItem('mediaVerseMedia');

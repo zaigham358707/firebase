@@ -116,6 +116,14 @@ export function SettingsDialog({
                     </SettingSection>
                  </TabsContent>
                  <TabsContent value="advanced" className="space-y-6">
+                    <SettingSection title="Playback Behavior">
+                        <SettingItem label="Open in External Player" description="Open media in your OS default application instead of the in-app player.">
+                            <Switch
+                                checked={settings.openInExternalPlayer}
+                                onCheckedChange={(value) => handleSettingChange('openInExternalPlayer', value)}
+                            />
+                        </SettingItem>
+                    </SettingSection>
                     <SettingSection title="Data Management">
                         <SettingItem label="Clear Local Data" description="This will remove all uploaded files, clips, and categories. This action is irreversible.">
                             <Button variant="destructive" onClick={onDeleteData}>

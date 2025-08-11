@@ -55,6 +55,7 @@ export interface AppSettings {
     enableAnimations: boolean;
     defaultSort: 'createdAt-desc' | 'createdAt-asc' | 'title-asc' | 'title-desc' | 'size-asc' | 'size-desc' | 'rating-asc' | 'rating-desc' | 'duration-desc' | 'duration-asc' | 'resolution-desc' | 'resolution-asc';
     thumbnailFit: 'cover' | 'contain';
+    openInExternalPlayer: boolean;
 }
 
 export interface VideoCellState {
