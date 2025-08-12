@@ -19,6 +19,7 @@ import { Slider } from "./ui/slider";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { ScrollArea } from "./ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
+import { RadioGroup, RadioGroupItem } from "./ui/radio-group";
 
 interface PlayerSettingsDialogProps {
   isOpen: boolean;
@@ -78,6 +79,17 @@ export function SettingsDialog({
                   </SettingItem>
                 </TabsContent>
                  <TabsContent value="interface" className="space-y-6">
+                    <SettingItem label="Control Bar Size" description="Change the size of the bottom controls.">
+                        <RadioGroup 
+                            value={settings.controlBarSize} 
+                            onValueChange={(value) => handleSettingChange('controlBarSize', value as 'small' | 'medium' | 'large')}
+                            className="flex gap-4"
+                        >
+                            <div className="flex items-center space-x-2"><RadioGroupItem value="small" id="size-small" /><Label htmlFor="size-small">S</Label></div>
+                            <div className="flex items-center space-x-2"><RadioGroupItem value="medium" id="size-medium" /><Label htmlFor="size-medium">M</Label></div>
+                            <div className="flex items-center space-x-2"><RadioGroupItem value="large" id="size-large" /><Label htmlFor="size-large">L</Label></div>
+                        </RadioGroup>
+                    </SettingItem>
                     <SettingItem label="Auto-hide Controls" description="Automatically hide player controls during playback.">
                         <Switch checked={settings.autoHideControls} onCheckedChange={(val) => handleSettingChange('autoHideControls', val)} />
                     </SettingItem>

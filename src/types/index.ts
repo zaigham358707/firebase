@@ -108,6 +108,7 @@ export interface VideoPlayerSettings {
     defaultPlaybackRate: number;
     seekSeconds: number;
     onClipEnd: 'replay' | 'pause' | 'loop';
+    controlBarSize: 'small' | 'medium' | 'large';
     showTitle: boolean;
     showSkipButtons: boolean;
     showPipButton: boolean;

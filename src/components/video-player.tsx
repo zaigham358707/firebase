@@ -39,6 +39,7 @@ const defaultPlayerSettings: VideoPlayerSettings = {
     defaultPlaybackRate: 1,
     seekSeconds: 10,
     onClipEnd: 'replay',
+    controlBarSize: 'medium',
     showTitle: true,
     showSkipButtons: true,
     showPipButton: true,
@@ -419,6 +420,18 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
   const clipStartPercent = clip ? (clip.startTime / duration) * 100 : 0;
   const clipEndPercent = clip ? (clip.endTime / duration) * 100 : 0;
 
+  const controlBarSizeClasses = {
+    small: "p-1 gap-0.5",
+    medium: "p-2 gap-2",
+    large: "p-3 gap-3",
+  };
+
+  const controlButtonSizeClasses = {
+    small: "h-7 w-7",
+    medium: "h-9 w-9",
+    large: "h-10 w-10",
+  }
+
   return (
     <>
     <motion.div
@@ -426,7 +439,7 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
       initial="hidden"
       animate="visible"
       exit="exit"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/90"
       onMouseMove={(e) => {
         handleMouseMove(e);
         if (!isSeekingWithSwipe.current) {
@@ -497,7 +510,7 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
                   </Button>
               </div>
               <div className="absolute bottom-4 left-4 right-4 z-10 pointer-events-auto">
-                <div className="bg-black/30 backdrop-blur-sm rounded-lg p-2 flex flex-col gap-2 shadow-lg">
+                <div className={cn("bg-black/30 backdrop-blur-sm rounded-lg flex flex-col shadow-lg", controlBarSizeClasses[settings.controlBarSize])}>
                   <div className="relative h-1.5 w-full group">
                     <Slider
                       value={isMarkingClip ? clipRange : [progress]}
@@ -519,20 +532,20 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
                     )}
                   </div>
                   <div className="flex justify-between items-center text-white">
-                    <div className="flex items-center gap-4" onClick={e => e.stopPropagation()}>
-                      {settings.showSkipButtons && <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); seekRelative(-settings.seekSeconds); }} className="text-white hover:bg-white/20 hover:text-white rounded-full"><SkipBack/></Button>}
+                    <div className="flex items-center gap-1 sm:gap-2" onClick={e => e.stopPropagation()}>
+                      {settings.showSkipButtons && <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); seekRelative(-settings.seekSeconds); }} className={cn("text-white hover:bg-white/20 hover:text-white rounded-full", controlButtonSizeClasses[settings.controlBarSize])}><SkipBack/></Button>}
                       <Button
                         variant="ghost"
                         size="icon"
                         onClick={(e) => { e.stopPropagation(); togglePlay(); }}
-                        className="text-white hover:bg-white/20 hover:text-white rounded-full"
+                        className={cn("text-white hover:bg-white/20 hover:text-white rounded-full", controlButtonSizeClasses[settings.controlBarSize])}
                       >
                         {isPlaying ? <Pause className="fill-white" /> : <Play className="fill-white" />}
                       </Button>
-                       {settings.showSkipButtons && <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); seekRelative(settings.seekSeconds); }} className="text-white hover:bg-white/20 hover:text-white rounded-full"><SkipForward/></Button>}
+                       {settings.showSkipButtons && <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); seekRelative(settings.seekSeconds); }} className={cn("text-white hover:bg-white/20 hover:text-white rounded-full", controlButtonSizeClasses[settings.controlBarSize])}><SkipForward/></Button>}
                       <Popover>
                         <PopoverTrigger asChild>
-                           <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white rounded-full" onClick={e => e.stopPropagation()}>
+                           <Button variant="ghost" size="icon" className={cn("text-white hover:bg-white/20 hover:text-white rounded-full", controlButtonSizeClasses[settings.controlBarSize])} onClick={e => e.stopPropagation()}>
                               {isMuted || volume === 0 ? <VolumeX/> : volume < 0.5 ? <Volume1/> : <Volume2/>}
                            </Button>
                         </PopoverTrigger>
@@ -548,7 +561,7 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
                       </Popover>
                       <span className="text-xs font-mono">{formatTime(progress)} / {formatTime(duration)}</span>
                     </div>
-                    <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
+                    <div className="flex items-center gap-0.5 sm:gap-1" onClick={e => e.stopPropagation()}>
                       {!clip && settings.showClipButton && <MarkClipPopover 
                         media={media} 
                         currentTime={progress}
@@ -559,14 +572,15 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
                         clipRange={clipRange}
                         setClipRange={setClipRange}
                         duration={duration}
+                        size={settings.controlBarSize}
                       />}
                       
-                      {settings.showPipButton && <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white rounded-full" onClick={(e) => {e.stopPropagation(); togglePip()}}><PictureInPicture /></Button>}
+                      {settings.showPipButton && <Button variant="ghost" size="icon" className={cn("text-white hover:bg-white/20 hover:text-white rounded-full", controlButtonSizeClasses[settings.controlBarSize])} onClick={(e) => {e.stopPropagation(); togglePip()}}><PictureInPicture /></Button>}
 
-                      {settings.showSettingsButton && <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white rounded-full" onClick={(e) => { e.stopPropagation(); setIsSettingsOpen(true); }}><Settings /></Button>}
+                      {settings.showSettingsButton && <Button variant="ghost" size="icon" className={cn("text-white hover:bg-white/20 hover:text-white rounded-full", controlButtonSizeClasses[settings.controlBarSize])} onClick={(e) => { e.stopPropagation(); setIsSettingsOpen(true); }}><Settings /></Button>}
 
-                      {settings.showHelpButton && <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white rounded-full" onClick={(e) => {e.stopPropagation(); setIsHelpOpen(true)}}><HelpCircle /></Button>}
-                      <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white rounded-full" onClick={(e) => {e.stopPropagation(); toggleFullscreen()}}>
+                      {settings.showHelpButton && <Button variant="ghost" size="icon" className={cn("text-white hover:bg-white/20 hover:text-white rounded-full", controlButtonSizeClasses[settings.controlBarSize])} onClick={(e) => {e.stopPropagation(); setIsHelpOpen(true)}}><HelpCircle /></Button>}
+                      <Button variant="ghost" size="icon" className={cn("text-white hover:bg-white/20 hover:text-white rounded-full", controlButtonSizeClasses[settings.controlBarSize])} onClick={(e) => {e.stopPropagation(); toggleFullscreen()}}>
                         {isFullscreen ? <Minimize /> : <Maximize />}
                       </Button>
                     </div>
@@ -614,7 +628,8 @@ const MarkClipPopoverComponent = ({
     setIsMarkingClip,
     clipRange,
     setClipRange,
-    duration
+    duration,
+    size
 }: {
     media: MediaFile, 
     currentTime: number, 
@@ -624,10 +639,17 @@ const MarkClipPopoverComponent = ({
     setIsMarkingClip: React.Dispatch<React.SetStateAction<boolean>>,
     clipRange: number[],
     setClipRange: React.Dispatch<React.SetStateAction<number[]>>,
-    duration: number
+    duration: number,
+    size: 'small' | 'medium' | 'large'
 }) => {
     const [title, setTitle] = React.useState(media.title);
     const [tags, setTags] = React.useState("");
+
+    const controlButtonSizeClasses = {
+      small: "h-7 w-7",
+      medium: "h-9 w-9",
+      large: "h-10 w-10",
+    }
 
     React.useEffect(() => {
         if (isMarkingClip) {
@@ -666,7 +688,7 @@ const MarkClipPopoverComponent = ({
     return (
         <Popover open={isMarkingClip} onOpenChange={setIsMarkingClip}>
             <PopoverTrigger asChild>
-                <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white rounded-full" onClick={(e) => e.stopPropagation()}><Scissors /></Button>
+                <Button variant="ghost" size="icon" className={cn("text-white hover:bg-white/20 hover:text-white rounded-full", controlButtonSizeClasses[size])} onClick={(e) => e.stopPropagation()}><Scissors /></Button>
             </PopoverTrigger>
             <PopoverContent align="end" side="top" className="w-80 bg-black/50 border-neutral-700 text-white backdrop-blur-md" onClick={e => e.stopPropagation()}>
                 <form onSubmit={handleSubmit} className="grid gap-4">
