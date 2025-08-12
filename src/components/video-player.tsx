@@ -413,7 +413,7 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
       initial="hidden"
       animate="visible"
       exit="exit"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/90"
       onMouseMove={(e) => {
         handleMouseMove(e);
         if (!isSeekingWithSwipe.current) {
@@ -469,22 +469,22 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
-              className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent pointer-events-none"
+              className="absolute inset-0 pointer-events-none"
             >
               {settings.showTitle && (
-                <div className="absolute top-4 left-4 text-white bg-black/40 p-2 rounded-lg">
+                <div className="absolute top-4 left-4 text-white bg-black/50 backdrop-blur-sm p-2 rounded-lg">
                   <h3 className="font-bold">{clip ? clip.title : media.title}</h3>
                   {clip && <p className="text-sm opacity-80">Playing clip from: {media.title}</p>}
                 </div>
               )}
 
               <div className="absolute top-4 right-4 z-10 pointer-events-auto">
-                  <Button variant="ghost" size="icon" onClick={onClose} className="text-white hover:bg-white/20 hover:text-white rounded-full">
+                  <Button variant="ghost" size="icon" onClick={onClose} className="text-white bg-black/50 backdrop-blur-sm hover:bg-black/70 rounded-full">
                     <X />
                   </Button>
               </div>
-              <div className="absolute bottom-0 left-0 right-0 p-4 z-10 pointer-events-auto">
-                <div className="flex flex-col gap-2">
+              <div className="absolute bottom-4 left-4 right-4 z-10 pointer-events-auto">
+                <div className="bg-black/50 backdrop-blur-sm rounded-lg p-2 flex flex-col gap-2 shadow-lg">
                   <div className="relative h-1.5 w-full group">
                     <Slider
                       value={[progress]}
