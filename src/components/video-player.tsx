@@ -28,7 +28,7 @@ import {
 } from "lucide-react";
 import { HelpDialog } from "./help-dialog";
 import { cn } from "@/lib/utils";
-import { SettingsDialog } from "./player-settings-dialog";
+import { SettingsDialog as PlayerSettingsDialog } from "./player-settings-dialog";
 
 
 const defaultPlayerSettings: VideoPlayerSettings = {
@@ -190,8 +190,13 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
       if (settings.rememberVolume) {
         const savedVolume = localStorage.getItem('videoPlayerVolume');
         if (savedVolume) {
-          setVolume(parseFloat(savedVolume));
+          const parsedVolume = parseFloat(savedVolume)
+          if (!isNaN(parsedVolume)) {
+            setVolume(parsedVolume);
+          }
         }
+      } else {
+        setVolume(settings.defaultVolume);
       }
 
       hideControls();
@@ -205,7 +210,7 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
       };
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [media.url, clip, settings.autoplay, settings.loop, settings.defaultPlaybackRate, settings.startMuted, settings.onClipEnd, settings.rememberVolume]);
+  }, [media.url, clip, settings.autoplay, settings.loop, settings.defaultPlaybackRate, settings.startMuted, settings.onClipEnd, settings.rememberVolume, settings.defaultVolume]);
 
   
   React.useEffect(() => {
@@ -286,7 +291,7 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
 
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).tagName === 'INPUT') return;
+      if ((e.target as HTMLElement).tagName === 'INPUT' || isSettingsOpen || isHelpOpen) return;
       switch(e.key.toLowerCase()){
         case ' ': e.preventDefault(); togglePlay(); break;
         case 'm': e.preventDefault(); setIsMuted(m => !m); break;
@@ -299,7 +304,7 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [togglePlay, seekRelative, togglePip, settings.seekSeconds, settings.showPipButton, settings.showHelpButton, toggleFullscreen]);
+  }, [togglePlay, seekRelative, togglePip, settings.seekSeconds, settings.showPipButton, settings.showHelpButton, toggleFullscreen, isSettingsOpen, isHelpOpen]);
 
   
   const handleVolumeChange = (value: number[]) => {
@@ -472,19 +477,19 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
               className="absolute inset-0 pointer-events-none"
             >
               {settings.showTitle && (
-                <div className="absolute top-4 left-4 text-white bg-black/50 backdrop-blur-sm p-2 rounded-lg">
+                <div className="absolute top-4 left-4 text-white bg-black/30 backdrop-blur-sm p-2 rounded-lg">
                   <h3 className="font-bold">{clip ? clip.title : media.title}</h3>
                   {clip && <p className="text-sm opacity-80">Playing clip from: {media.title}</p>}
                 </div>
               )}
 
               <div className="absolute top-4 right-4 z-10 pointer-events-auto">
-                  <Button variant="ghost" size="icon" onClick={onClose} className="text-white bg-black/50 backdrop-blur-sm hover:bg-black/70 rounded-full">
+                  <Button variant="ghost" size="icon" onClick={onClose} className="text-white bg-black/30 backdrop-blur-sm hover:bg-black/60 rounded-full">
                     <X />
                   </Button>
               </div>
               <div className="absolute bottom-4 left-4 right-4 z-10 pointer-events-auto">
-                <div className="bg-black/50 backdrop-blur-sm rounded-lg p-2 flex flex-col gap-2 shadow-lg">
+                <div className="bg-black/30 backdrop-blur-sm rounded-lg p-2 flex flex-col gap-2 shadow-lg">
                   <div className="relative h-1.5 w-full group">
                     <Slider
                       value={[progress]}
@@ -523,7 +528,7 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
                               {isMuted || volume === 0 ? <VolumeX/> : volume < 0.5 ? <Volume1/> : <Volume2/>}
                            </Button>
                         </PopoverTrigger>
-                        <PopoverContent className="w-auto p-2 bg-black/50 border-neutral-700 -translate-y-2" onClick={e => e.stopPropagation()}>
+                        <PopoverContent className="w-auto p-2 bg-black/30 border-neutral-700 -translate-y-2" onClick={e => e.stopPropagation()}>
                              <Slider
                                 value={[isMuted ? 0 : volume]}
                                 max={1}
@@ -561,7 +566,7 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
         </motion.div>
     </motion.div>
     <HelpDialog isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
-    <SettingsDialog isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} settings={settings} setSettings={setSettings} />
+    <PlayerSettingsDialog isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} settings={settings} setSettings={setSettings} />
     </>
   );
 };
@@ -607,7 +612,7 @@ const MarkClipPopoverComponent = ({ media, currentTime, onMarkClip, toast }: {me
             <PopoverTrigger asChild>
                 <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white rounded-full" onClick={(e) => e.stopPropagation()}><Scissors /></Button>
             </PopoverTrigger>
-            <PopoverContent align="end" side="top" className="w-80 bg-black/60 border-neutral-700 text-white backdrop-blur-md" onClick={e => e.stopPropagation()}>
+            <PopoverContent align="end" side="top" className="w-80 bg-black/50 border-neutral-700 text-white backdrop-blur-md" onClick={e => e.stopPropagation()}>
                 <form onSubmit={handleSubmit} className="grid gap-4">
                     <div className="space-y-2">
                         <h4 className="font-medium leading-none">Mark New Clip</h4>
@@ -615,21 +620,21 @@ const MarkClipPopoverComponent = ({ media, currentTime, onMarkClip, toast }: {me
                     </div>
                     <div className="grid gap-2">
                         <Label htmlFor="title">Title</Label>
-                        <Input id="title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g., Cool part" required/>
+                        <Input id="title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g., Cool part" className="bg-transparent" required/>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                          <div className="grid gap-2">
                             <Label htmlFor="startTime">Start (s)</Label>
-                            <Input id="startTime" type="number" step="0.01" value={startTime.toFixed(2)} onChange={(e) => setStartTime(parseFloat(e.target.value))} required/>
+                            <Input id="startTime" type="number" step="0.01" value={startTime.toFixed(2)} onChange={(e) => setStartTime(parseFloat(e.target.value))} className="bg-transparent" required/>
                         </div>
                          <div className="grid gap-2">
                             <Label htmlFor="endTime">End (s)</Label>
-                            <Input id="endTime" type="number" step="0.01" value={endTime.toFixed(2)} onChange={(e) => setEndTime(parseFloat(e.target.value))} required/>
+                            <Input id="endTime" type="number" step="0.01" value={endTime.toFixed(2)} onChange={(e) => setEndTime(parseFloat(e.target.value))} className="bg-transparent" required/>
                         </div>
                     </div>
                      <div className="grid gap-2">
                         <Label htmlFor="tags">Tags (comma-separated)</Label>
-                        <Input id="tags" value={tags} onChange={(e) => setTags(e.target.value)} placeholder="e.g., fun, tutorial"/>
+                        <Input id="tags" value={tags} onChange={(e) => setTags(e.target.value)} placeholder="e.g., fun, tutorial" className="bg-transparent"/>
                     </div>
                     <Button type="submit">Save Clip</Button>
                 </form>
