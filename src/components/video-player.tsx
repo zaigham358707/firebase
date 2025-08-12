@@ -96,6 +96,10 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
   const hasDragged = React.useRef(false);
   const clickTimeout = React.useRef<NodeJS.Timeout | null>(null);
 
+  // State for clip marking
+  const [isMarkingClip, setIsMarkingClip] = React.useState(false);
+  const [clipRange, setClipRange] = React.useState([0, 10]);
+
 
   const { toast } = useToast();
 
@@ -314,7 +318,11 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
   };
 
   const handleProgressChange = (value: number[]) => {
-    seek(value[0]);
+    if (isMarkingClip) {
+        setClipRange(value);
+    } else {
+        seek(value[0]);
+    }
   };
   
   const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -418,7 +426,7 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
       initial="hidden"
       animate="visible"
       exit="exit"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/90"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-sm"
       onMouseMove={(e) => {
         handleMouseMove(e);
         if (!isSeekingWithSwipe.current) {
@@ -492,7 +500,7 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
                 <div className="bg-black/30 backdrop-blur-sm rounded-lg p-2 flex flex-col gap-2 shadow-lg">
                   <div className="relative h-1.5 w-full group">
                     <Slider
-                      value={[progress]}
+                      value={isMarkingClip ? clipRange : [progress]}
                       min={0}
                       max={duration || 1}
                       step={0.1}
@@ -500,7 +508,7 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
                       className="h-full cursor-pointer"
                       onClick={(e) => e.stopPropagation()}
                     />
-                    {clip && (
+                    {clip && !isMarkingClip && (
                        <div 
                          className="absolute top-0 h-full bg-primary/40 pointer-events-none"
                          style={{ left: `${clipStartPercent}%`, width: `${clipEndPercent - clipStartPercent}%` }}
@@ -545,7 +553,12 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
                         media={media} 
                         currentTime={progress}
                         onMarkClip={onMarkClip} 
-                        toast={toast} 
+                        toast={toast}
+                        isMarkingClip={isMarkingClip}
+                        setIsMarkingClip={setIsMarkingClip}
+                        clipRange={clipRange}
+                        setClipRange={setClipRange}
+                        duration={duration}
                       />}
                       
                       {settings.showPipButton && <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white rounded-full" onClick={(e) => {e.stopPropagation(); togglePip()}}><PictureInPicture /></Button>}
@@ -575,40 +588,83 @@ const MemoizedVideoPlayer = React.memo(VideoPlayerComponent);
 export { MemoizedVideoPlayer as VideoPlayer };
 
 
-const MarkClipPopoverComponent = ({ media, currentTime, onMarkClip, toast }: {media: MediaFile, currentTime: number, onMarkClip: (clip: Omit<FavPart, 'id'>) => void, toast: any }) => {
+const formatTimeForInput = (timeInSeconds: number): string => {
+    if (isNaN(timeInSeconds) || timeInSeconds < 0) return "00:00";
+    const minutes = Math.floor(timeInSeconds / 60);
+    const seconds = Math.floor(timeInSeconds % 60);
+    return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+};
+
+const parseTimeFromInput = (timeString: string): number => {
+    const parts = timeString.split(':');
+    if (parts.length !== 2) return 0;
+    const minutes = parseInt(parts[0], 10);
+    const seconds = parseInt(parts[1], 10);
+    if (isNaN(minutes) || isNaN(seconds)) return 0;
+    return (minutes * 60) + seconds;
+};
+
+
+const MarkClipPopoverComponent = ({ 
+    media, 
+    currentTime, 
+    onMarkClip, 
+    toast,
+    isMarkingClip,
+    setIsMarkingClip,
+    clipRange,
+    setClipRange,
+    duration
+}: {
+    media: MediaFile, 
+    currentTime: number, 
+    onMarkClip: (clip: Omit<FavPart, 'id'>) => void, 
+    toast: any,
+    isMarkingClip: boolean,
+    setIsMarkingClip: React.Dispatch<React.SetStateAction<boolean>>,
+    clipRange: number[],
+    setClipRange: React.Dispatch<React.SetStateAction<number[]>>,
+    duration: number
+}) => {
     const [title, setTitle] = React.useState(media.title);
-    const [startTime, setStartTime] = React.useState(currentTime);
-    const [endTime, setEndTime] = React.useState(currentTime + 10);
     const [tags, setTags] = React.useState("");
-    const [isOpen, setIsOpen] = React.useState(false);
 
     React.useEffect(() => {
-        if (isOpen) {
-            setStartTime(currentTime);
+        if (isMarkingClip) {
             setTitle(media.title);
-            if (endTime < currentTime) {
-                setEndTime(currentTime + 10);
+            if (clipRange[0] === 0 && clipRange[1] === 10) { // Initial state
+                setClipRange([currentTime, Math.min(currentTime + 10, duration)]);
             }
         } else {
-             setTags("");
+            setTags("");
         }
-    }, [currentTime, isOpen, media.title, endTime]);
+    }, [isMarkingClip, currentTime, media.title, duration, setClipRange, clipRange]);
 
+    const handleStartTimeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const newStartTime = parseTimeFromInput(e.target.value);
+        setClipRange([newStartTime, Math.max(newStartTime, clipRange[1])]);
+    };
+
+    const handleEndTimeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const newEndTime = parseTimeFromInput(e.target.value);
+        setClipRange([Math.min(newEndTime, clipRange[0]), newEndTime]);
+    };
+    
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         onMarkClip({
             mediaId: media.id,
             title,
-            startTime,
-            endTime,
+            startTime: clipRange[0],
+            endTime: clipRange[1],
             tags: tags.split(',').map(t => t.trim()).filter(Boolean),
         });
         toast({ title: "Clip marked!", description: "The clip has been saved to your 'Favorite Clips'." });
-        setIsOpen(false);
+        setIsMarkingClip(false);
     };
 
     return (
-        <Popover open={isOpen} onOpenChange={setIsOpen}>
+        <Popover open={isMarkingClip} onOpenChange={setIsMarkingClip}>
             <PopoverTrigger asChild>
                 <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 hover:text-white rounded-full" onClick={(e) => e.stopPropagation()}><Scissors /></Button>
             </PopoverTrigger>
@@ -616,7 +672,7 @@ const MarkClipPopoverComponent = ({ media, currentTime, onMarkClip, toast }: {me
                 <form onSubmit={handleSubmit} className="grid gap-4">
                     <div className="space-y-2">
                         <h4 className="font-medium leading-none">Mark New Clip</h4>
-                        <p className="text-sm text-muted-foreground">Save a segment of this video.</p>
+                        <p className="text-sm text-muted-foreground">Drag the handles on the timeline or enter times below.</p>
                     </div>
                     <div className="grid gap-2">
                         <Label htmlFor="title">Title</Label>
@@ -624,12 +680,12 @@ const MarkClipPopoverComponent = ({ media, currentTime, onMarkClip, toast }: {me
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                          <div className="grid gap-2">
-                            <Label htmlFor="startTime">Start (s)</Label>
-                            <Input id="startTime" type="number" step="0.01" value={startTime.toFixed(2)} onChange={(e) => setStartTime(parseFloat(e.target.value))} className="bg-transparent" required/>
+                            <Label htmlFor="startTime">Start</Label>
+                            <Input id="startTime" value={formatTimeForInput(clipRange[0])} onChange={handleStartTimeChange} className="bg-transparent font-mono" required/>
                         </div>
                          <div className="grid gap-2">
-                            <Label htmlFor="endTime">End (s)</Label>
-                            <Input id="endTime" type="number" step="0.01" value={endTime.toFixed(2)} onChange={(e) => setEndTime(parseFloat(e.target.value))} className="bg-transparent" required/>
+                            <Label htmlFor="endTime">End</Label>
+                            <Input id="endTime" value={formatTimeForInput(clipRange[1])} onChange={handleEndTimeChange} className="bg-transparent font-mono" required/>
                         </div>
                     </div>
                      <div className="grid gap-2">
