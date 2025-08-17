@@ -29,7 +29,7 @@ import {
 } from "lucide-react";
 import { HelpDialog } from "./help-dialog";
 import { cn } from "@/lib/utils";
-import { SettingsDialog as PlayerSettingsDialog } from "./player-settings-dialog";
+import { PlayerSettingsDialog } from "./player-settings-dialog";
 import { Progress } from "./ui/progress";
 
 
@@ -70,15 +70,18 @@ interface VideoPlayerProps {
 type FeedbackType = {
     id: number;
     icon: 'play' | 'pause' | 'seekForward' | 'seekBackward';
+    position?: 'center' | 'top-left';
 } | {
     id: number;
     icon: 'volume';
     value: number;
+    position?: 'center' | 'top-left';
 } | {
     id: number;
     icon: 'seek';
     value: number;
     duration: number;
+    position?: 'center' | 'top-left';
 };
 
 
@@ -275,10 +278,10 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip, onProgressUpda
     if (!video) return;
     if (video.paused) {
       video.play().catch(console.error);
-      showFeedback({ icon: 'play' });
+      showFeedback({ icon: 'play', position: 'center' });
     } else {
       video.pause();
-      showFeedback({ icon: 'pause' });
+      showFeedback({ icon: 'pause', position: 'center' });
     }
   }, [showFeedback]);
 
@@ -294,7 +297,7 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip, onProgressUpda
     if(videoRef.current) {
       const newTime = videoRef.current.currentTime + offset;
       seek(newTime);
-      showFeedback({ icon: 'seek', value: newTime, duration });
+      showFeedback({ icon: 'seek', value: newTime, duration, position: 'center' });
     }
   }, [seek, showFeedback, duration]);
 
@@ -367,7 +370,6 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip, onProgressUpda
         isSeekingWithSwipe.current = true;
         swipeSeekStartTime.current = e.clientX;
         hasDragged.current = false; 
-        if (playerRef.current) playerRef.current.style.cursor = 'ew-resize';
     }
   };
 
@@ -390,7 +392,6 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip, onProgressUpda
   const handleMouseUp = () => {
     if (isSeekingWithSwipe.current) {
         isSeekingWithSwipe.current = false;
-        if (playerRef.current) playerRef.current.style.cursor = 'default';
     }
   };
 
@@ -403,10 +404,10 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip, onProgressUpda
           // This is a double click
           if (zone === 'left') {
               seekRelative(-settings.seekSeconds);
-              showFeedback({ icon: 'seekBackward' });
+              showFeedback({ icon: 'seekBackward', position: 'center' });
           } else if (zone === 'right') {
               seekRelative(settings.seekSeconds);
-              showFeedback({ icon: 'seekForward' });
+              showFeedback({ icon: 'seekForward', position: 'center' });
           } else if (zone === 'center' && settings.enableDoubleClickFullscreen) {
               toggleFullscreen();
           }
@@ -428,7 +429,7 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip, onProgressUpda
     const delta = e.deltaY > 0 ? -0.1 : 0.1;
     const newVolume = Math.max(0, Math.min(1, volume + delta));
     setVolume(newVolume);
-    showFeedback({ icon: 'volume', value: newVolume * 100 });
+    showFeedback({ icon: 'volume', value: newVolume * 100, position: 'top-left' });
   }
 
 
@@ -505,7 +506,7 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip, onProgressUpda
           <motion.div
               ref={playerRef}
               variants={playerVariants}
-              className="relative w-full h-full flex items-center justify-center"
+              className={cn("relative w-full h-full flex items-center justify-center", isSeekingWithSwipe.current && "cursor-ew-resize")}
               onClick={(e) => e.stopPropagation()}
               onMouseDown={handleMouseDown}
           >
@@ -530,7 +531,9 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip, onProgressUpda
                       animate={{ opacity: 1, scale: 1 }}
                       exit={{ opacity: 0, scale: 0.7 }}
                       transition={{ duration: 0.2, ease: 'easeOut' }}
-                      className="absolute flex items-center justify-center pointer-events-none"
+                      className={cn("absolute flex items-center justify-center pointer-events-none", {
+                          "top-8 left-8": feedback.position === 'top-left'
+                      })}
                     >
                       <div className="bg-black/50 backdrop-blur-md rounded-lg p-4 text-white flex flex-col items-center gap-2 min-w-[120px]">
                          {feedback.icon === 'play' && <Play className="w-10 h-10" />}
@@ -809,4 +812,3 @@ const MarkClipPopoverComponent = ({
 }
 
 const MarkClipPopover = React.memo(MarkClipPopoverComponent);
-

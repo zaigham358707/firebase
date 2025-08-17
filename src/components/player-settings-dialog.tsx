@@ -28,7 +28,7 @@ interface PlayerSettingsDialogProps {
   setSettings: (settings: VideoPlayerSettings) => void;
 }
 
-export function SettingsDialog({
+export function PlayerSettingsDialog({
   isOpen,
   onClose,
   settings,
