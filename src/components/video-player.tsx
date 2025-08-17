@@ -363,7 +363,7 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip, onProgressUpda
   };
   
   const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (e.target === videoRef.current && settings.enableSwipeSeek && e.button === 0) {
+    if (settings.enableSwipeSeek && e.button === 0) {
         isSeekingWithSwipe.current = true;
         swipeSeekStartTime.current = e.clientX;
         hasDragged.current = false; 
@@ -394,16 +394,24 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip, onProgressUpda
     }
   };
 
-  const handleVideoClick = () => {
-      if (hasDragged.current) return; 
+  const handleZoneClick = (zone: 'left' | 'center' | 'right') => {
+      if (hasDragged.current) return;
 
       if (clickTimeout.current) {
           clearTimeout(clickTimeout.current);
           clickTimeout.current = null;
-          if (settings.enableDoubleClickFullscreen) {
+          // This is a double click
+          if (zone === 'left') {
+              seekRelative(-settings.seekSeconds);
+              showFeedback({ icon: 'seekBackward' });
+          } else if (zone === 'right') {
+              seekRelative(settings.seekSeconds);
+              showFeedback({ icon: 'seekForward' });
+          } else if (zone === 'center' && settings.enableDoubleClickFullscreen) {
               toggleFullscreen();
           }
       } else {
+          // This is a single click
           clickTimeout.current = setTimeout(() => {
               if (settings.enableSingleClickPlayPause) {
                   togglePlay();
@@ -493,22 +501,27 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip, onProgressUpda
         }}
         onMouseUp={handleMouseUp}
         onWheel={handleWheel}
-        onMouseDown={handleMouseDown}
       >
           <motion.div
               ref={playerRef}
               variants={playerVariants}
               className="relative w-full h-full flex items-center justify-center"
               onClick={(e) => e.stopPropagation()}
+              onMouseDown={handleMouseDown}
           >
               <video
                 ref={videoRef}
                 src={media.url}
-                className={cn("max-w-[100vw] max-h-[100vh] object-contain w-full h-full", settings.enableSingleClickPlayPause && "cursor-pointer")}
-                onClick={handleVideoClick}
+                className="max-w-[100vw] max-h-[100vh] object-contain w-full h-full"
                 onContextMenu={(e) => e.preventDefault()}
               />
               
+               <div className="absolute inset-0 grid grid-cols-3">
+                    <div className="w-full h-full" onClick={() => handleZoneClick('left')} />
+                    <div className="w-full h-full" onClick={() => handleZoneClick('center')} />
+                    <div className="w-full h-full" onClick={() => handleZoneClick('right')} />
+               </div>
+
               <AnimatePresence>
                 {feedback && (
                    <motion.div
@@ -796,3 +809,4 @@ const MarkClipPopoverComponent = ({
 }
 
 const MarkClipPopover = React.memo(MarkClipPopoverComponent);
+
