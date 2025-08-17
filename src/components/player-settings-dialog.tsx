@@ -13,7 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { MousePointerClick, PlayCircle, Settings, Video } from "lucide-react";
+import { MousePointerClick, PlayCircle, Settings, Video, RefreshCcw } from "lucide-react";
 import type { VideoPlayerSettings } from "@/types";
 import { Slider } from "./ui/slider";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
@@ -58,6 +58,9 @@ export function SettingsDialog({
                 <TabsContent value="playback" className="space-y-6">
                   <SettingItem label="Autoplay" description="Start playing the video automatically.">
                     <Switch checked={settings.autoplay} onCheckedChange={(val) => handleSettingChange('autoplay', val)} />
+                  </SettingItem>
+                   <SettingItem label="Resume Playback" description="Ask to resume from where you left off.">
+                    <Switch checked={settings.resumePlayback} onCheckedChange={(val) => handleSettingChange('resumePlayback', val)} />
                   </SettingItem>
                   <SettingItem label="Loop Video" description="Replay the video from the start when it ends.">
                     <Switch checked={settings.loop} onCheckedChange={(val) => handleSettingChange('loop', val)} />
@@ -160,5 +163,3 @@ const SettingItem = ({label, description, children}: {label: string, description
         </div>
     </div>
 )
-
-    

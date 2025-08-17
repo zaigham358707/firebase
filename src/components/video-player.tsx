@@ -25,10 +25,13 @@ import {
   HelpCircle,
   SkipBack,
   SkipForward,
+  Clock,
 } from "lucide-react";
 import { HelpDialog } from "./help-dialog";
 import { cn } from "@/lib/utils";
 import { SettingsDialog as PlayerSettingsDialog } from "./player-settings-dialog";
+import { DialogPortal } from "./ui/dialog";
+import { Progress } from "./ui/progress";
 
 
 const defaultPlayerSettings: VideoPlayerSettings = {
@@ -53,6 +56,7 @@ const defaultPlayerSettings: VideoPlayerSettings = {
     enableSingleClickPlayPause: true,
     enableScrollToAdjustVolume: true,
     rememberVolume: true,
+    resumePlayback: true,
 }
 
 
@@ -61,11 +65,25 @@ interface VideoPlayerProps {
   clip: FavPart | null;
   onClose: () => void;
   onMarkClip: (clip: Omit<FavPart, 'id'>) => void;
+  onProgressUpdate: (mediaId: string, progress: number) => void;
 }
 
-type FeedbackIconType = 'play' | 'pause' | 'seekForward' | 'seekBackward' | 'volumeUp' | 'volumeDown';
+type FeedbackType = {
+    id: number;
+    icon: 'play' | 'pause' | 'seekForward' | 'seekBackward';
+} | {
+    id: number;
+    icon: 'volume';
+    value: number;
+} | {
+    id: number;
+    icon: 'seek';
+    value: number;
+    duration: number;
+};
 
-const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerProps) => {
+
+const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip, onProgressUpdate }: VideoPlayerProps) => {
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const playerRef = React.useRef<HTMLDivElement>(null);
   const [isPlaying, setIsPlaying] = React.useState(true);
@@ -89,8 +107,11 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
     }
   });
   
-  const [feedbackIcon, setFeedbackIcon] = React.useState<FeedbackIconType | null>(null);
+  const [feedback, setFeedback] = React.useState<FeedbackType | null>(null);
   const feedbackTimeoutRef = React.useRef<NodeJS.Timeout>();
+  
+  const [showResumePrompt, setShowResumePrompt] = React.useState(false);
+  const resumePromptTimeoutRef = React.useRef<NodeJS.Timeout>();
 
   const isSeekingWithSwipe = React.useRef(false);
   const swipeSeekStartTime = React.useRef(0);
@@ -106,10 +127,21 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
 
   React.useEffect(() => {
     document.body.style.overflow = 'hidden';
+    const handleBeforeUnload = () => {
+        if (videoRef.current && onProgressUpdate) {
+            onProgressUpdate(media.id, videoRef.current.currentTime);
+        }
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+
     return () => {
       document.body.style.overflow = 'auto';
+      if (videoRef.current && onProgressUpdate) {
+        onProgressUpdate(media.id, videoRef.current.currentTime);
+      }
+      window.removeEventListener('beforeunload', handleBeforeUnload);
     };
-  }, []);
+  }, [media.id, onProgressUpdate]);
 
   React.useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -120,11 +152,11 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
     }
   }, [settings]);
 
-   const showFeedback = React.useCallback((icon: FeedbackIconType, duration = 800) => {
+   const showFeedback = React.useCallback((feedbackData: Omit<FeedbackType, 'id'>, duration = 1200) => {
     if (feedbackTimeoutRef.current) clearTimeout(feedbackTimeoutRef.current);
-    setFeedbackIcon(icon);
+    setFeedback({ ...feedbackData, id: Date.now() });
     feedbackTimeoutRef.current = setTimeout(() => {
-      setFeedbackIcon(null);
+      setFeedback(null);
     }, duration);
   }, []);
 
@@ -167,6 +199,10 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
           if (clip) {
             video.currentTime = clip.startTime;
             setProgress(clip.startTime);
+          } else if (settings.resumePlayback && media.metadata.lastPlayed && media.metadata.lastPlayed < video.duration - 5) {
+              setShowResumePrompt(true);
+              if (resumePromptTimeoutRef.current) clearTimeout(resumePromptTimeoutRef.current);
+              resumePromptTimeoutRef.current = setTimeout(() => setShowResumePrompt(false), 5000);
           }
         }
       };
@@ -212,6 +248,7 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
         video.removeEventListener("durationchange", setVideoDuration);
         video.removeEventListener("play", handlePlay);
         video.removeEventListener("pause", handlePause);
+        if (resumePromptTimeoutRef.current) clearTimeout(resumePromptTimeoutRef.current);
       };
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -239,10 +276,10 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
     if (!video) return;
     if (video.paused) {
       video.play().catch(console.error);
-      showFeedback('play');
+      showFeedback({ icon: 'play' });
     } else {
       video.pause();
-      showFeedback('pause');
+      showFeedback({ icon: 'pause' });
     }
   }, [showFeedback]);
 
@@ -258,9 +295,9 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
     if(videoRef.current) {
       const newTime = videoRef.current.currentTime + offset;
       seek(newTime);
-      showFeedback(offset > 0 ? 'seekForward' : 'seekBackward');
+      showFeedback({ icon: 'seek', value: newTime, duration });
     }
-  }, [seek, showFeedback]);
+  }, [seek, showFeedback, duration]);
 
    const togglePip = React.useCallback(async () => {
     const video = videoRef.current;
@@ -384,7 +421,7 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
     const delta = e.deltaY > 0 ? -0.1 : 0.1;
     const newVolume = Math.max(0, Math.min(1, volume + delta));
     setVolume(newVolume);
-    showFeedback(delta > 0 ? 'volumeUp' : 'volumeDown');
+    showFeedback({ icon: 'volume', value: newVolume * 100 });
   }
 
 
@@ -407,15 +444,6 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
     const timeString = date.toISOString().substr(11, 8);
     return timeString.startsWith('00:') ? timeString.substr(3) : timeString;
   };
-
-  const feedbackIconMap: Record<FeedbackIconType, React.ReactNode> = {
-    play: <Play className="w-12 h-12 fill-white" />,
-    pause: <Pause className="w-12 h-12 fill-white" />,
-    seekForward: <SkipForward className="w-12 h-12 fill-white" />,
-    seekBackward: <SkipBack className="w-12 h-12 fill-white" />,
-    volumeUp: <Volume2 className="w-12 h-12" />,
-    volumeDown: <Volume1 className="w-12 h-12" />,
-  };
   
   const clipStartPercent = clip ? (clip.startTime / duration) * 100 : 0;
   const clipEndPercent = clip ? (clip.endTime / duration) * 100 : 0;
@@ -432,8 +460,20 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
     large: "h-10 w-10",
   }
 
+  const handleResume = () => {
+    if(media.metadata.lastPlayed) {
+        seek(media.metadata.lastPlayed);
+    }
+    setShowResumePrompt(false);
+  }
+
+  const handleStartOver = () => {
+    seek(0);
+    setShowResumePrompt(false);
+  }
+
   return (
-    <>
+    <DialogPortal>
     <motion.div
       variants={backdropVariants}
       initial="hidden"
@@ -455,7 +495,6 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
       onMouseUp={handleMouseUp}
       onWheel={handleWheel}
       onMouseDown={handleMouseDown}
-
     >
         <motion.div
             ref={playerRef}
@@ -472,19 +511,31 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
             />
             
             <AnimatePresence>
-              {feedbackIcon && (
-                <motion.div
-                  key="feedback-icon"
-                  initial={{ opacity: 0, scale: 0.5 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 1.5 }}
-                  transition={{ duration: 0.2 }}
-                  className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center pointer-events-none text-white"
-                >
-                  <div className="bg-black/40 p-4 rounded-full">
-                    {feedbackIconMap[feedbackIcon]}
-                  </div>
-                </motion.div>
+              {feedback && (
+                 <motion.div
+                    key={feedback.id}
+                    initial={{ opacity: 0, scale: 0.7 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.7 }}
+                    transition={{ duration: 0.2, ease: 'easeOut' }}
+                    className="absolute flex items-center justify-center pointer-events-none"
+                  >
+                    <div className="bg-black/50 backdrop-blur-md rounded-lg p-4 text-white flex flex-col items-center gap-2 min-w-[120px]">
+                       {feedback.icon === 'play' && <Play className="w-10 h-10" />}
+                       {feedback.icon === 'pause' && <Pause className="w-10 h-10" />}
+                       {feedback.icon === 'seekForward' && <SkipForward className="w-10 h-10" />}
+                       {feedback.icon === 'seekBackward' && <SkipBack className="w-10 h-10" />}
+                       {feedback.icon === 'volume' && (
+                         <>
+                           <div className="text-xl font-bold">{Math.round(feedback.value)}%</div>
+                           <Progress value={feedback.value} className="w-24 h-1.5 bg-white/20" />
+                         </>
+                       )}
+                       {feedback.icon === 'seek' && (
+                         <div className="text-lg font-mono font-semibold">{formatTime(feedback.value)} / {formatTime(feedback.duration)}</div>
+                       )}
+                    </div>
+                 </motion.div>
               )}
             </AnimatePresence>
 
@@ -498,19 +549,43 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
               className="absolute inset-0 pointer-events-none"
             >
               {settings.showTitle && (
-                <div className="absolute top-4 left-4 text-white bg-black/30 backdrop-blur-sm p-2 rounded-lg">
+                <div className="absolute top-4 left-4 text-white bg-black/50 backdrop-blur-md p-2 px-3 rounded-lg">
                   <h3 className="font-bold">{clip ? clip.title : media.title}</h3>
                   {clip && <p className="text-sm opacity-80">Playing clip from: {media.title}</p>}
                 </div>
               )}
 
               <div className="absolute top-4 right-4 z-10 pointer-events-auto">
-                  <Button variant="ghost" size="icon" onClick={onClose} className="text-white bg-black/30 backdrop-blur-sm hover:bg-black/60 rounded-full">
+                  <Button variant="ghost" size="icon" onClick={onClose} className="text-white bg-black/50 backdrop-blur-md hover:bg-black/70 rounded-full">
                     <X />
                   </Button>
               </div>
-              <div className="absolute bottom-4 left-4 right-4 z-10 pointer-events-auto">
-                <div className={cn("bg-black/30 backdrop-blur-sm rounded-lg flex flex-col shadow-lg", controlBarSizeClasses[settings.controlBarSize])}>
+              <div className="absolute bottom-0 left-4 right-4 z-10 pointer-events-auto">
+                <AnimatePresence>
+                    {showResumePrompt && (
+                        <motion.div
+                            initial={{ y: 20, opacity: 0 }}
+                            animate={{ y: 0, opacity: 1 }}
+                            exit={{ y: 20, opacity: 0 }}
+                            className="absolute bottom-full right-0 mb-4 bg-black/60 backdrop-blur-md p-3 rounded-lg text-white text-sm shadow-2xl flex items-center gap-4"
+                        >
+                            <div className="flex items-center gap-2">
+                                <Clock className="w-5 h-5 text-primary"/>
+                                <div>
+                                    <p className="font-semibold">Resume from {formatTime(media.metadata.lastPlayed || 0)}?</p>
+                                    <p className="text-xs text-neutral-300">You left off here last time.</p>
+                                </div>
+                            </div>
+                             <div className="flex gap-2">
+                                <Button size="sm" variant="ghost" onClick={handleStartOver}>Start Over</Button>
+                                <Button size="sm" onClick={handleResume}>Resume</Button>
+                             </div>
+                             <Button size="icon" variant="ghost" className="h-7 w-7 absolute -top-2 -right-2" onClick={() => setShowResumePrompt(false)}><X className="w-4 h-4"/></Button>
+                        </motion.div>
+                    )}
+                </AnimatePresence>
+
+                <div className={cn("bg-black/50 backdrop-blur-md rounded-lg flex flex-col shadow-lg", controlBarSizeClasses[settings.controlBarSize])}>
                   <div className="relative h-1.5 w-full group">
                     <Slider
                       value={isMarkingClip ? clipRange : [progress]}
@@ -549,7 +624,7 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
                               {isMuted || volume === 0 ? <VolumeX/> : volume < 0.5 ? <Volume1/> : <Volume2/>}
                            </Button>
                         </PopoverTrigger>
-                        <PopoverContent className="w-auto p-2 bg-black/30 border-neutral-700 -translate-y-2" onClick={e => e.stopPropagation()}>
+                        <PopoverContent className="w-auto p-2 bg-black/50 border-neutral-700 -translate-y-2 backdrop-blur-md" onClick={e => e.stopPropagation()}>
                              <Slider
                                 value={[isMuted ? 0 : volume]}
                                 max={1}
@@ -594,7 +669,7 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip }: VideoPlayerP
     </motion.div>
     <HelpDialog isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
     <PlayerSettingsDialog isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} settings={settings} setSettings={setSettings} />
-    </>
+    </DialogPortal>
   );
 };
 

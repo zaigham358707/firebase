@@ -26,6 +26,7 @@ export interface MediaFile {
     resolution?: string; 
     artist?: string;
     album?: string;
+    lastPlayed?: number;
   };
 }
 
@@ -122,4 +123,5 @@ export interface VideoPlayerSettings {
     enableSingleClickPlayPause: boolean;
     enableScrollToAdjustVolume: boolean;
     rememberVolume: boolean;
+    resumePlayback: boolean;
 }

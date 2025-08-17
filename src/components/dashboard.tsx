@@ -239,6 +239,10 @@ export function Dashboard() {
     setSelectedClip(null);
   }, []);
 
+  const handleUpdateMediaProgress = React.useCallback((mediaId: string, progress: number) => {
+    setMediaFiles(prev => prev.map(m => m.id === mediaId ? { ...m, metadata: { ...m.metadata, lastPlayed: progress } } : m));
+  }, [setMediaFiles]);
+
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = event.target.files;
     if (!files || files.length === 0) return;
@@ -684,6 +688,7 @@ export function Dashboard() {
             clip={selectedClip}
             onClose={handleClosePlayer}
             onMarkClip={handleMarkClip}
+            onProgressUpdate={handleUpdateMediaProgress}
           />
         )}
         {selectedMedia?.type === 'image' && selectedImageIndex !== -1 && (
