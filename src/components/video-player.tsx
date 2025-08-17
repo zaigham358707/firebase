@@ -30,7 +30,6 @@ import {
 import { HelpDialog } from "./help-dialog";
 import { cn } from "@/lib/utils";
 import { SettingsDialog as PlayerSettingsDialog } from "./player-settings-dialog";
-import { DialogPortal } from "./ui/dialog";
 import { Progress } from "./ui/progress";
 
 
@@ -473,203 +472,203 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip, onProgressUpda
   }
 
   return (
-    <DialogPortal>
-    <motion.div
-      variants={backdropVariants}
-      initial="hidden"
-      animate="visible"
-      exit="exit"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/90"
-      onMouseMove={(e) => {
-        handleMouseMove(e);
-        if (!isSeekingWithSwipe.current) {
-            setShowControls(true);
-            hideControls();
-        }
-      }}
-      onClick={(e) => {
-          if (e.target === e.currentTarget) {
-              onClose();
+    <>
+      <motion.div
+        variants={backdropVariants}
+        initial="hidden"
+        animate="visible"
+        exit="exit"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/90"
+        onMouseMove={(e) => {
+          handleMouseMove(e);
+          if (!isSeekingWithSwipe.current) {
+              setShowControls(true);
+              hideControls();
           }
-      }}
-      onMouseUp={handleMouseUp}
-      onWheel={handleWheel}
-      onMouseDown={handleMouseDown}
-    >
-        <motion.div
-            ref={playerRef}
-            variants={playerVariants}
-            className="relative w-full h-full flex items-center justify-center"
-            onClick={(e) => e.stopPropagation()}
-        >
-            <video
-              ref={videoRef}
-              src={media.url}
-              className={cn("max-w-[100vw] max-h-[100vh] object-contain w-full h-full", settings.enableSingleClickPlayPause && "cursor-pointer")}
-              onClick={handleVideoClick}
-              onContextMenu={(e) => e.preventDefault()}
-            />
-            
-            <AnimatePresence>
-              {feedback && (
-                 <motion.div
-                    key={feedback.id}
-                    initial={{ opacity: 0, scale: 0.7 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.7 }}
-                    transition={{ duration: 0.2, ease: 'easeOut' }}
-                    className="absolute flex items-center justify-center pointer-events-none"
-                  >
-                    <div className="bg-black/50 backdrop-blur-md rounded-lg p-4 text-white flex flex-col items-center gap-2 min-w-[120px]">
-                       {feedback.icon === 'play' && <Play className="w-10 h-10" />}
-                       {feedback.icon === 'pause' && <Pause className="w-10 h-10" />}
-                       {feedback.icon === 'seekForward' && <SkipForward className="w-10 h-10" />}
-                       {feedback.icon === 'seekBackward' && <SkipBack className="w-10 h-10" />}
-                       {feedback.icon === 'volume' && (
-                         <>
-                           <div className="text-xl font-bold">{Math.round(feedback.value)}%</div>
-                           <Progress value={feedback.value} className="w-24 h-1.5 bg-white/20" />
-                         </>
-                       )}
-                       {feedback.icon === 'seek' && (
-                         <div className="text-lg font-mono font-semibold">{formatTime(feedback.value)} / {formatTime(feedback.duration)}</div>
-                       )}
-                    </div>
-                 </motion.div>
-              )}
-            </AnimatePresence>
+        }}
+        onClick={(e) => {
+            if (e.target === e.currentTarget) {
+                onClose();
+            }
+        }}
+        onMouseUp={handleMouseUp}
+        onWheel={handleWheel}
+        onMouseDown={handleMouseDown}
+      >
+          <motion.div
+              ref={playerRef}
+              variants={playerVariants}
+              className="relative w-full h-full flex items-center justify-center"
+              onClick={(e) => e.stopPropagation()}
+          >
+              <video
+                ref={videoRef}
+                src={media.url}
+                className={cn("max-w-[100vw] max-h-[100vh] object-contain w-full h-full", settings.enableSingleClickPlayPause && "cursor-pointer")}
+                onClick={handleVideoClick}
+                onContextMenu={(e) => e.preventDefault()}
+              />
+              
+              <AnimatePresence>
+                {feedback && (
+                   <motion.div
+                      key={feedback.id}
+                      initial={{ opacity: 0, scale: 0.7 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.7 }}
+                      transition={{ duration: 0.2, ease: 'easeOut' }}
+                      className="absolute flex items-center justify-center pointer-events-none"
+                    >
+                      <div className="bg-black/50 backdrop-blur-md rounded-lg p-4 text-white flex flex-col items-center gap-2 min-w-[120px]">
+                         {feedback.icon === 'play' && <Play className="w-10 h-10" />}
+                         {feedback.icon === 'pause' && <Pause className="w-10 h-10" />}
+                         {feedback.icon === 'seekForward' && <SkipForward className="w-10 h-10" />}
+                         {feedback.icon === 'seekBackward' && <SkipBack className="w-10 h-10" />}
+                         {feedback.icon === 'volume' && (
+                           <>
+                             <div className="text-xl font-bold">{Math.round(feedback.value)}%</div>
+                             <Progress value={feedback.value} className="w-24 h-1.5 bg-white/20" />
+                           </>
+                         )}
+                         {feedback.icon === 'seek' && (
+                           <div className="text-lg font-mono font-semibold">{formatTime(feedback.value)} / {formatTime(feedback.duration)}</div>
+                         )}
+                      </div>
+                   </motion.div>
+                )}
+              </AnimatePresence>
 
-            <AnimatePresence>
-            {showControls && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="absolute inset-0 pointer-events-none"
-            >
-              {settings.showTitle && (
-                <div className="absolute top-4 left-4 text-white bg-black/50 backdrop-blur-md p-2 px-3 rounded-lg">
-                  <h3 className="font-bold">{clip ? clip.title : media.title}</h3>
-                  {clip && <p className="text-sm opacity-80">Playing clip from: {media.title}</p>}
+              <AnimatePresence>
+              {showControls && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                className="absolute inset-0 pointer-events-none"
+              >
+                {settings.showTitle && (
+                  <div className="absolute top-4 left-4 text-white bg-black/50 backdrop-blur-md p-2 px-3 rounded-lg">
+                    <h3 className="font-bold">{clip ? clip.title : media.title}</h3>
+                    {clip && <p className="text-sm opacity-80">Playing clip from: {media.title}</p>}
+                  </div>
+                )}
+
+                <div className="absolute top-4 right-4 z-10 pointer-events-auto">
+                    <Button variant="ghost" size="icon" onClick={onClose} className="text-white bg-black/50 backdrop-blur-md hover:bg-black/70 rounded-full">
+                      <X />
+                    </Button>
                 </div>
-              )}
+                <div className="absolute bottom-0 left-4 right-4 z-10 pointer-events-auto">
+                  <AnimatePresence>
+                      {showResumePrompt && (
+                          <motion.div
+                              initial={{ y: 20, opacity: 0 }}
+                              animate={{ y: 0, opacity: 1 }}
+                              exit={{ y: 20, opacity: 0 }}
+                              className="absolute bottom-full right-0 mb-4 bg-black/60 backdrop-blur-md p-3 rounded-lg text-white text-sm shadow-2xl flex items-center gap-4"
+                          >
+                              <div className="flex items-center gap-2">
+                                  <Clock className="w-5 h-5 text-primary"/>
+                                  <div>
+                                      <p className="font-semibold">Resume from {formatTime(media.metadata.lastPlayed || 0)}?</p>
+                                      <p className="text-xs text-neutral-300">You left off here last time.</p>
+                                  </div>
+                              </div>
+                               <div className="flex gap-2">
+                                  <Button size="sm" variant="ghost" onClick={handleStartOver}>Start Over</Button>
+                                  <Button size="sm" onClick={handleResume}>Resume</Button>
+                               </div>
+                               <Button size="icon" variant="ghost" className="h-7 w-7 absolute -top-2 -right-2" onClick={() => setShowResumePrompt(false)}><X className="w-4 h-4"/></Button>
+                          </motion.div>
+                      )}
+                  </AnimatePresence>
 
-              <div className="absolute top-4 right-4 z-10 pointer-events-auto">
-                  <Button variant="ghost" size="icon" onClick={onClose} className="text-white bg-black/50 backdrop-blur-md hover:bg-black/70 rounded-full">
-                    <X />
-                  </Button>
-              </div>
-              <div className="absolute bottom-0 left-4 right-4 z-10 pointer-events-auto">
-                <AnimatePresence>
-                    {showResumePrompt && (
-                        <motion.div
-                            initial={{ y: 20, opacity: 0 }}
-                            animate={{ y: 0, opacity: 1 }}
-                            exit={{ y: 20, opacity: 0 }}
-                            className="absolute bottom-full right-0 mb-4 bg-black/60 backdrop-blur-md p-3 rounded-lg text-white text-sm shadow-2xl flex items-center gap-4"
+                  <div className={cn("bg-black/50 backdrop-blur-md rounded-lg flex flex-col shadow-lg", controlBarSizeClasses[settings.controlBarSize])}>
+                    <div className="relative h-1.5 w-full group">
+                      <Slider
+                        value={isMarkingClip ? clipRange : [progress]}
+                        min={0}
+                        max={duration || 1}
+                        step={0.1}
+                        onValueChange={handleProgressChange}
+                        className="h-full cursor-pointer"
+                        onClick={(e) => e.stopPropagation()}
+                      />
+                      {clip && !isMarkingClip && (
+                         <div 
+                           className="absolute top-0 h-full bg-primary/40 pointer-events-none"
+                           style={{ left: `${clipStartPercent}%`, width: `${clipEndPercent - clipStartPercent}%` }}
+                         >
+                           <div className="absolute -left-1 -top-0.5 w-2 h-2.5 rounded-sm bg-primary" />
+                           <div className="absolute -right-1 -top-0.5 w-2 h-2.5 rounded-sm bg-primary" />
+                         </div>
+                      )}
+                    </div>
+                    <div className="flex justify-between items-center text-white">
+                      <div className="flex items-center gap-1 sm:gap-2" onClick={e => e.stopPropagation()}>
+                        {settings.showSkipButtons && <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); seekRelative(-settings.seekSeconds); }} className={cn("text-white hover:bg-white/20 hover:text-white rounded-full", controlButtonSizeClasses[settings.controlBarSize])}><SkipBack/></Button>}
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={(e) => { e.stopPropagation(); togglePlay(); }}
+                          className={cn("text-white hover:bg-white/20 hover:text-white rounded-full", controlButtonSizeClasses[settings.controlBarSize])}
                         >
-                            <div className="flex items-center gap-2">
-                                <Clock className="w-5 h-5 text-primary"/>
-                                <div>
-                                    <p className="font-semibold">Resume from {formatTime(media.metadata.lastPlayed || 0)}?</p>
-                                    <p className="text-xs text-neutral-300">You left off here last time.</p>
-                                </div>
-                            </div>
-                             <div className="flex gap-2">
-                                <Button size="sm" variant="ghost" onClick={handleStartOver}>Start Over</Button>
-                                <Button size="sm" onClick={handleResume}>Resume</Button>
-                             </div>
-                             <Button size="icon" variant="ghost" className="h-7 w-7 absolute -top-2 -right-2" onClick={() => setShowResumePrompt(false)}><X className="w-4 h-4"/></Button>
-                        </motion.div>
-                    )}
-                </AnimatePresence>
+                          {isPlaying ? <Pause className="fill-white" /> : <Play className="fill-white" />}
+                        </Button>
+                         {settings.showSkipButtons && <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); seekRelative(settings.seekSeconds); }} className={cn("text-white hover:bg-white/20 hover:text-white rounded-full", controlButtonSizeClasses[settings.controlBarSize])}><SkipForward/></Button>}
+                        <Popover>
+                          <PopoverTrigger asChild>
+                             <Button variant="ghost" size="icon" className={cn("text-white hover:bg-white/20 hover:text-white rounded-full", controlButtonSizeClasses[settings.controlBarSize])} onClick={e => e.stopPropagation()}>
+                                {isMuted || volume === 0 ? <VolumeX/> : volume < 0.5 ? <Volume1/> : <Volume2/>}
+                             </Button>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-auto p-2 bg-black/50 border-neutral-700 -translate-y-2 backdrop-blur-md" onClick={e => e.stopPropagation()}>
+                               <Slider
+                                  value={[isMuted ? 0 : volume]}
+                                  max={1}
+                                  step={0.01}
+                                  onValueChange={handleVolumeChange}
+                                  className="cursor-pointer w-24 h-2"
+                               />
+                          </PopoverContent>
+                        </Popover>
+                        <span className="text-xs font-mono">{formatTime(progress)} / {formatTime(duration)}</span>
+                      </div>
+                      <div className="flex items-center gap-0.5 sm:gap-1" onClick={e => e.stopPropagation()}>
+                        {!clip && settings.showClipButton && <MarkClipPopover 
+                          media={media} 
+                          currentTime={progress}
+                          onMarkClip={onMarkClip} 
+                          toast={toast}
+                          isMarkingClip={isMarkingClip}
+                          setIsMarkingClip={setIsMarkingClip}
+                          clipRange={clipRange}
+                          setClipRange={setClipRange}
+                          duration={duration}
+                          size={settings.controlBarSize}
+                        />}
+                        
+                        {settings.showPipButton && <Button variant="ghost" size="icon" className={cn("text-white hover:bg-white/20 hover:text-white rounded-full", controlButtonSizeClasses[settings.controlBarSize])} onClick={(e) => {e.stopPropagation(); togglePip()}}><PictureInPicture /></Button>}
 
-                <div className={cn("bg-black/50 backdrop-blur-md rounded-lg flex flex-col shadow-lg", controlBarSizeClasses[settings.controlBarSize])}>
-                  <div className="relative h-1.5 w-full group">
-                    <Slider
-                      value={isMarkingClip ? clipRange : [progress]}
-                      min={0}
-                      max={duration || 1}
-                      step={0.1}
-                      onValueChange={handleProgressChange}
-                      className="h-full cursor-pointer"
-                      onClick={(e) => e.stopPropagation()}
-                    />
-                    {clip && !isMarkingClip && (
-                       <div 
-                         className="absolute top-0 h-full bg-primary/40 pointer-events-none"
-                         style={{ left: `${clipStartPercent}%`, width: `${clipEndPercent - clipStartPercent}%` }}
-                       >
-                         <div className="absolute -left-1 -top-0.5 w-2 h-2.5 rounded-sm bg-primary" />
-                         <div className="absolute -right-1 -top-0.5 w-2 h-2.5 rounded-sm bg-primary" />
-                       </div>
-                    )}
-                  </div>
-                  <div className="flex justify-between items-center text-white">
-                    <div className="flex items-center gap-1 sm:gap-2" onClick={e => e.stopPropagation()}>
-                      {settings.showSkipButtons && <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); seekRelative(-settings.seekSeconds); }} className={cn("text-white hover:bg-white/20 hover:text-white rounded-full", controlButtonSizeClasses[settings.controlBarSize])}><SkipBack/></Button>}
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={(e) => { e.stopPropagation(); togglePlay(); }}
-                        className={cn("text-white hover:bg-white/20 hover:text-white rounded-full", controlButtonSizeClasses[settings.controlBarSize])}
-                      >
-                        {isPlaying ? <Pause className="fill-white" /> : <Play className="fill-white" />}
-                      </Button>
-                       {settings.showSkipButtons && <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); seekRelative(settings.seekSeconds); }} className={cn("text-white hover:bg-white/20 hover:text-white rounded-full", controlButtonSizeClasses[settings.controlBarSize])}><SkipForward/></Button>}
-                      <Popover>
-                        <PopoverTrigger asChild>
-                           <Button variant="ghost" size="icon" className={cn("text-white hover:bg-white/20 hover:text-white rounded-full", controlButtonSizeClasses[settings.controlBarSize])} onClick={e => e.stopPropagation()}>
-                              {isMuted || volume === 0 ? <VolumeX/> : volume < 0.5 ? <Volume1/> : <Volume2/>}
-                           </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-2 bg-black/50 border-neutral-700 -translate-y-2 backdrop-blur-md" onClick={e => e.stopPropagation()}>
-                             <Slider
-                                value={[isMuted ? 0 : volume]}
-                                max={1}
-                                step={0.01}
-                                onValueChange={handleVolumeChange}
-                                className="cursor-pointer w-24 h-2"
-                             />
-                        </PopoverContent>
-                      </Popover>
-                      <span className="text-xs font-mono">{formatTime(progress)} / {formatTime(duration)}</span>
-                    </div>
-                    <div className="flex items-center gap-0.5 sm:gap-1" onClick={e => e.stopPropagation()}>
-                      {!clip && settings.showClipButton && <MarkClipPopover 
-                        media={media} 
-                        currentTime={progress}
-                        onMarkClip={onMarkClip} 
-                        toast={toast}
-                        isMarkingClip={isMarkingClip}
-                        setIsMarkingClip={setIsMarkingClip}
-                        clipRange={clipRange}
-                        setClipRange={setClipRange}
-                        duration={duration}
-                        size={settings.controlBarSize}
-                      />}
-                      
-                      {settings.showPipButton && <Button variant="ghost" size="icon" className={cn("text-white hover:bg-white/20 hover:text-white rounded-full", controlButtonSizeClasses[settings.controlBarSize])} onClick={(e) => {e.stopPropagation(); togglePip()}}><PictureInPicture /></Button>}
+                        {settings.showSettingsButton && <Button variant="ghost" size="icon" className={cn("text-white hover:bg-white/20 hover:text-white rounded-full", controlButtonSizeClasses[settings.controlBarSize])} onClick={(e) => { e.stopPropagation(); setIsSettingsOpen(true); }}><Settings /></Button>}
 
-                      {settings.showSettingsButton && <Button variant="ghost" size="icon" className={cn("text-white hover:bg-white/20 hover:text-white rounded-full", controlButtonSizeClasses[settings.controlBarSize])} onClick={(e) => { e.stopPropagation(); setIsSettingsOpen(true); }}><Settings /></Button>}
-
-                      {settings.showHelpButton && <Button variant="ghost" size="icon" className={cn("text-white hover:bg-white/20 hover:text-white rounded-full", controlButtonSizeClasses[settings.controlBarSize])} onClick={(e) => {e.stopPropagation(); setIsHelpOpen(true)}}><HelpCircle /></Button>}
-                      <Button variant="ghost" size="icon" className={cn("text-white hover:bg-white/20 hover:text-white rounded-full", controlButtonSizeClasses[settings.controlBarSize])} onClick={(e) => {e.stopPropagation(); toggleFullscreen()}}>
-                        {isFullscreen ? <Minimize /> : <Maximize />}
-                      </Button>
+                        {settings.showHelpButton && <Button variant="ghost" size="icon" className={cn("text-white hover:bg-white/20 hover:text-white rounded-full", controlButtonSizeClasses[settings.controlBarSize])} onClick={(e) => {e.stopPropagation(); setIsHelpOpen(true)}}><HelpCircle /></Button>}
+                        <Button variant="ghost" size="icon" className={cn("text-white hover:bg-white/20 hover:text-white rounded-full", controlButtonSizeClasses[settings.controlBarSize])} onClick={(e) => {e.stopPropagation(); toggleFullscreen()}}>
+                          {isFullscreen ? <Minimize /> : <Maximize />}
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
-            </motion.div>
-            )}
-            </AnimatePresence>
-        </motion.div>
-    </motion.div>
-    <HelpDialog isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
-    <PlayerSettingsDialog isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} settings={settings} setSettings={setSettings} />
-    </DialogPortal>
+              </motion.div>
+              )}
+              </AnimatePresence>
+          </motion.div>
+      </motion.div>
+      <HelpDialog isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
+      <PlayerSettingsDialog isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} settings={settings} setSettings={setSettings} />
+    </>
   );
 };
 
