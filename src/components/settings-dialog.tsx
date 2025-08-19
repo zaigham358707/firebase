@@ -131,12 +131,13 @@ export function SettingsDialog({
                                 Clear All Local Data
                             </Button>
                         </SettingItem>
-                         <SettingItem label="Reset Settings" description="Restores all settings to their default values.">
+                         <SettingItem label="Reset Settings" description="Restores all app and player settings to their default values.">
                             <Button variant="outline" onClick={() => {
                                 localStorage.removeItem('mediaVerseSettings');
+                                localStorage.removeItem('videoPlayerSettings');
                                 window.location.reload();
                             }}>
-                                Reset Settings
+                                Reset All Settings
                             </Button>
                         </SettingItem>
                     </SettingSection>
@@ -180,3 +181,5 @@ const SwitchWithLabel = ({checked, onCheckedChange, children}: {checked: boolean
         <Label htmlFor={children as string} className="cursor-pointer">{children}</Label>
     </div>
 )
+
+    

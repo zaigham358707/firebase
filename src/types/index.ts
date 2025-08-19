@@ -125,3 +125,5 @@ export interface VideoPlayerSettings {
     rememberVolume: boolean;
     resumePlayback: boolean;
 }
+
+    
