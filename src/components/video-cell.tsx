@@ -31,6 +31,7 @@ interface VideoCellProps {
   setDragOver: (index: number | null) => void;
   soloAudioSlot: number | null;
   setSoloAudioSlot: (index: number | null) => void;
+  onClearSlot: (index: number) => void;
 }
 
 const formatTime = (timeInSeconds: number) => {
@@ -41,7 +42,7 @@ const formatTime = (timeInSeconds: number) => {
     return timeString.startsWith('00:') ? timeString.substr(3) : timeString;
 };
 
-export function VideoCell({
+const VideoCellComponent = ({
   index,
   cellState,
   videoRef,
@@ -55,8 +56,9 @@ export function VideoCell({
   onSnapshot,
   onFullscreen,
   isDragOver,
-  setDragOver
-}: VideoCellProps) {
+  setDragOver,
+  onClearSlot,
+}: VideoCellProps) => {
   const { media, isPlaying, transform, aspectRatio, progress, duration, startTime, isMuted, volume } = cellState;
   const [isHovered, setIsHovered] = React.useState(false);
 
@@ -121,13 +123,7 @@ export function VideoCell({
   
   const handleClearSlot = (e: React.MouseEvent) => {
     e.stopPropagation();
-    updateGridState(index, { media: null, ...initialCellState });
-    const video = document.getElementById(`video-${index}`) as HTMLVideoElement | null;
-    if (video) {
-      video.src = "";
-      video.load();
-    }
-    if (activeVideoSlot === index) setActiveVideoSlot(null);
+    onClearSlot(index);
   };
 
   const handleFocusClick = (e: React.MouseEvent) => {
@@ -274,3 +270,5 @@ export function VideoCell({
     </div>
   );
 }
+
+export const VideoCell = React.memo(VideoCellComponent);

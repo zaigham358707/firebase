@@ -19,6 +19,8 @@ import { Badge } from "./ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
+import { StateManagerPopover } from "./state-manager-popover";
+import { WhatsNewDialog } from "./whats-new-dialog";
 
 interface GridPlayerControlsProps {
     gridType: GridType;
@@ -40,6 +42,10 @@ interface GridPlayerControlsProps {
     onOpenGallery: () => void;
     onShowHelp: () => void;
     onFrameStep: (direction: number) => void;
+    savedStates: any[];
+    onSaveState: (name: string) => void;
+    onLoadState: (id: string) => void;
+    onDeleteState: (id: string) => void;
 }
 
 const formatTime = (timeInSeconds: number) => {
@@ -69,34 +75,24 @@ export function GridPlayerControls({
     snapshotCount,
     onOpenGallery,
     onShowHelp,
-    onFrameStep
+    onFrameStep,
+    savedStates,
+    onSaveState,
+    onLoadState,
+    onDeleteState,
 }: GridPlayerControlsProps) {
   const [isSeeking, setIsSeeking] = React.useState(false);
 
   return (
     <TooltipProvider>
       <div className="flex-shrink-0 flex flex-col gap-2 p-3 bg-neutral-900 border-t border-neutral-700/50">
-          {/* Top Row: Timeline */}
-          <div className="flex items-center gap-3">
-              <TimecodePopover currentTime={masterProgress} onSeek={handleMasterSeek}>
-                <span className="text-xs font-mono text-neutral-400 w-16 text-center tabular-nums cursor-pointer hover:bg-neutral-700 rounded-sm py-0.5">{formatTime(masterProgress)}</span>
-              </TimecodePopover>
-              <Slider
-                  value={[masterProgress]}
-                  max={maxDuration || 1}
-                  step={0.1}
-                  onValueChange={(val) => handleMasterSeek(val, false)}
-                  onValueCommit={(val) => handleMasterSeek(val, true)}
-                  className="w-full"
-              />
-              <span className="text-xs font-mono text-neutral-400 w-16 text-center tabular-nums">{formatTime(maxDuration)}</span>
-          </div>
           
-          {/* Bottom Row: Controls */}
+          {/* Main Controls */}
           <div className="flex items-center justify-between">
               {/* Left Group */}
-              <div className="flex items-center gap-2 w-64">
+              <div className="flex items-center gap-1 w-1/3">
                   <Tooltip><TooltipTrigger asChild><Button onClick={onShowHelp} variant="ghost" size="icon"><HelpCircle className="h-4 w-4" /></Button></TooltipTrigger><TooltipContent><p>Keyboard Shortcuts (?)</p></TooltipContent></Tooltip>
+                  <StateManagerPopover savedStates={savedStates} onSave={onSaveState} onLoad={onLoadState} onDelete={onDeleteState} />
               </div>
 
               {/* Center Group */}
@@ -113,7 +109,7 @@ export function GridPlayerControls({
               </div>
 
               {/* Right Group */}
-              <div className="flex items-center gap-2 w-64 justify-end">
+              <div className="flex items-center gap-1 w-1/3 justify-end">
                   <Tooltip><TooltipTrigger asChild>
                     <Button onClick={onOpenGallery} variant="ghost" size="icon" className="relative">
                         <Camera className="h-5 w-5"/>
@@ -121,63 +117,42 @@ export function GridPlayerControls({
                     </Button>
                   </TooltipTrigger><TooltipContent><p>View Snapshots (G)</p></TooltipContent></Tooltip>
                   
-                  <Button onClick={() => setIsGlobalMuted(!isGlobalMuted)} variant="ghost" size="icon">
-                      {isGlobalMuted ? <VolumeX /> : masterVolume === 0 ? <VolumeX /> : masterVolume < 0.5 ? <Volume1 /> : <Volume2 />}
-                  </Button>
-                  <Slider
-                      value={[isGlobalMuted ? 0 : masterVolume]}
-                      max={1}
-                      step={0.05}
-                      onValueChange={(v) => {
-                          setMasterVolume(v[0]);
-                          if(v[0] > 0) setIsGlobalMuted(false);
-                      }}
-                      className="w-24"
-                  />
+                  <div className="flex items-center w-32">
+                    <Button onClick={() => setIsGlobalMuted(!isGlobalMuted)} variant="ghost" size="icon">
+                        {isGlobalMuted ? <VolumeX /> : masterVolume === 0 ? <VolumeX /> : masterVolume < 0.5 ? <Volume1 /> : <Volume2 />}
+                    </Button>
+                    <Slider
+                        value={[isGlobalMuted ? 0 : masterVolume]}
+                        max={1}
+                        step={0.05}
+                        onValueChange={(v) => {
+                            setMasterVolume(v[0]);
+                            if(v[0] > 0) setIsGlobalMuted(false);
+                        }}
+                        className="w-24"
+                    />
+                  </div>
+                   <Select value={gridType} onValueChange={(v) => setGridType(v as GridType)}>
+                        <SelectTrigger className="w-[100px] h-9">
+                            <SelectValue placeholder="Select Grid" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {Object.keys(gridLayouts).map((layout) => (
+                            <SelectItem key={layout} value={layout}>
+                                {layout}
+                            </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
                    <Tooltip><TooltipTrigger asChild>
                       <Button onClick={toggleFullscreen} variant="ghost" size="icon">
                           {isFullscreen ? <Minimize className="h-5 w-5"/> : <Maximize className="h-5 w-5"/>}
                       </Button>
                   </TooltipTrigger><TooltipContent><p>{isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'} (F)</p></TooltipContent></Tooltip>
+                  <WhatsNewDialog />
               </div>
           </div>
       </div>
     </TooltipProvider>
   );
 }
-
-
-const TimecodePopover = ({ currentTime, onSeek, children }: { currentTime: number, onSeek: (val: number[]) => void, children: React.ReactNode }) => {
-  const [inputValue, setInputValue] = React.useState("0");
-
-  React.useEffect(() => {
-    setInputValue(currentTime.toFixed(2));
-  }, [currentTime]);
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const time = parseFloat(inputValue);
-    if (!isNaN(time)) {
-      onSeek([time]);
-    }
-    (document.activeElement as HTMLElement)?.blur();
-  };
-
-  return (
-    <Popover>
-      <PopoverTrigger asChild>{children}</PopoverTrigger>
-      <PopoverContent className="w-48 p-2">
-        <form onSubmit={handleSubmit} className="grid gap-2">
-          <Label htmlFor="timecode-jump" className="text-xs">Jump to (seconds)</Label>
-          <Input 
-            id="timecode-jump"
-            value={inputValue} 
-            onChange={e => setInputValue(e.target.value)}
-            className="h-8"
-          />
-          <Button type="submit" size="sm">Jump</Button>
-        </form>
-      </PopoverContent>
-    </Popover>
-  );
-};

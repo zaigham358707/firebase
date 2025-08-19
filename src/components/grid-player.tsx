@@ -60,7 +60,7 @@ export const initialCellState: Omit<VideoCellState, 'media'> = {
 
 const APP_VERSION = "2.0";
 
-export function GridPlayer({ allMediaFiles, processFiles }: { allMediaFiles: MediaFile[], processFiles: (files: File[]) => Promise<void> }) {
+const GridPlayerComponent = ({ allMediaFiles, processFiles }: { allMediaFiles: MediaFile[], processFiles: (files: File[]) => Promise<void> }) => {
   const [gridType, setGridType] = React.useState<GridType>("2x2");
   const [gridState, setGridState] = React.useState<VideoCellState[]>([]);
   const [hasLoaded, setHasLoaded] = React.useState(false);
@@ -166,6 +166,17 @@ export function GridPlayer({ allMediaFiles, processFiles }: { allMediaFiles: Med
         return newState;
     });
   }, []);
+  
+  const handleClearSlot = React.useCallback((index: number) => {
+    updateGridState(index, { media: null, ...initialCellState });
+    const video = document.getElementById(`video-${index}`) as HTMLVideoElement | null;
+    if (video) {
+        video.src = "";
+        video.load();
+    }
+    if (activeVideoSlot === index) setActiveVideoSlot(null);
+    if (soloAudioSlot === index) setSoloAudioSlot(null);
+  }, [activeVideoSlot, soloAudioSlot, updateGridState]);
 
   const handleGridTypeChange = React.useCallback((newGridType: GridType) => {
     setGridType(newGridType);
@@ -201,10 +212,6 @@ export function GridPlayer({ allMediaFiles, processFiles }: { allMediaFiles: Med
   const handleMasterPlayPause = (play: boolean) => {
     gridState.forEach((cell, index) => {
         if (cell.media) {
-            if (activeVideoSlot !== null && activeVideoSlot !== index) {
-              updateGridState(index, { isPlaying: play });
-              return;
-            }
             updateGridState(index, { isPlaying: play });
         }
     });
@@ -221,8 +228,11 @@ export function GridPlayer({ allMediaFiles, processFiles }: { allMediaFiles: Med
   }, [gridState, activeVideoSlot, isMasterPlaying]);
   
   const handleSyncAll = () => {
-    videoRefs.current.forEach(video => {
-        if (video) video.currentTime = 0;
+    videoRefs.current.forEach((video, index) => {
+        if (video) {
+          video.currentTime = 0;
+          updateGridState(index, { progress: 0 });
+        }
     });
   };
 
@@ -462,28 +472,6 @@ export function GridPlayer({ allMediaFiles, processFiles }: { allMediaFiles: Med
     <DndContext onDragEnd={handleDragEnd}>
     <TooltipProvider>
     <div ref={playerRef} className="flex flex-col h-full bg-neutral-950 text-white" onDrop={handleDrop} onDragOver={handleDragOver}>
-        <div className="flex-shrink-0 p-2 flex items-center justify-between bg-neutral-900 border-b border-neutral-700/50">
-            <div className="flex items-center gap-2">
-                <Grid className="w-5 h-5 text-neutral-400"/>
-                <h1 className="font-semibold text-lg">Grid Player</h1>
-            </div>
-            <div className="flex items-center gap-2">
-                <StateManagerPopover savedStates={savedStates} onSave={handleSaveState} onLoad={handleLoadState} onDelete={handleDeleteState} />
-                <Select value={gridType} onValueChange={(v) => handleGridTypeChange(v as GridType)}>
-                    <SelectTrigger className="w-[100px] h-9">
-                        <SelectValue placeholder="Select Grid" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {Object.keys(gridLayouts).map((layout) => (
-                        <SelectItem key={layout} value={layout}>
-                            {layout}
-                        </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-                 <WhatsNewDialog />
-            </div>
-        </div>
         <div
             className="grid flex-grow gap-px bg-neutral-800 overflow-hidden"
             style={{ gridTemplateColumns, gridTemplateRows }}
@@ -507,6 +495,7 @@ export function GridPlayer({ allMediaFiles, processFiles }: { allMediaFiles: Med
                     onFullscreen={() => setFullscreenCellIndex(index)}
                     isDragOver={dragOverSlot === index}
                     setDragOver={setDragOverSlot}
+                    onClearSlot={handleClearSlot}
                 />
             ))}
         </div>
@@ -531,6 +520,10 @@ export function GridPlayer({ allMediaFiles, processFiles }: { allMediaFiles: Med
             onOpenGallery={() => setIsGalleryOpen(true)}
             onShowHelp={() => setIsHelpOpen(true)}
             onFrameStep={handleFrameStep}
+            savedStates={savedStates}
+            onSaveState={handleSaveState}
+            onLoadState={handleLoadState}
+            onDeleteState={handleDeleteState}
         />
 
         <SelectMediaDialog
@@ -564,3 +557,5 @@ export function GridPlayer({ allMediaFiles, processFiles }: { allMediaFiles: Med
     </DndContext>
   );
 }
+
+export const GridPlayer = React.memo(GridPlayerComponent);
