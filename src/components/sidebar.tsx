@@ -5,13 +5,13 @@ import type { Dispatch, SetStateAction } from "react";
 import * as React from "react";
 import {
   Sidebar,
-  SidebarHeader,
   SidebarContent,
-  SidebarTrigger,
+  SidebarFooter,
+  SidebarHeader,
   SidebarMenu,
   SidebarMenuItem,
   SidebarMenuButton,
-  SidebarFooter,
+  SidebarTrigger,
 } from "@/components/ui/sidebar";
 import {
   Accordion,
@@ -20,10 +20,11 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { MediaVerseLogo } from "./media-verse-logo";
-import { Home, Star, Film, Folder, Settings, LayoutGrid, Clock, Sparkles, Copy, Tags, Bot, ChevronDown, PlusCircle } from "lucide-react";
+import { Home, Star, Film, Folder, Settings, LayoutGrid, Clock, Sparkles, Copy, Tags, Bot, ChevronDown, PlusCircle, UploadCloud } from "lucide-react";
 import type { Category, View } from "@/types";
 import { useDroppable } from "@dnd-kit/core";
 import { cn } from "@/lib/utils";
+import Link from "next/link";
 
 interface MediaVerseSidebarProps {
   activeView: View;
@@ -34,14 +35,14 @@ interface MediaVerseSidebarProps {
   categoryToDragOver: string | null;
 }
 
-export function MediaVerseSidebar({
+const MemoizedSidebar = ({
   activeView,
   setActiveView,
   categories,
   onSettingsClick,
   onManageCategories,
   categoryToDragOver
-}: MediaVerseSidebarProps) {
+}: MediaVerseSidebarProps) => {
   const isViewActive = (view: View) => {
     if (typeof view === "string" && typeof activeView === "string") {
       return view === activeView;
@@ -53,8 +54,8 @@ export function MediaVerseSidebar({
   };
 
   return (
-    <Sidebar collapsible="icon" className="border-r bg-sidebar text-sidebar-foreground">
-      <SidebarHeader className="p-2 flex-row gap-2 items-center justify-between h-16">
+    <Sidebar>
+      <SidebarHeader>
         <div className="flex items-center gap-3 p-2 group-data-[collapsible=icon]:-ml-8 transition-all duration-200">
           <MediaVerseLogo className="w-8 h-8 text-primary" />
           <span className="font-headline font-bold text-lg group-data-[collapsible=icon]:opacity-0">
@@ -64,7 +65,7 @@ export function MediaVerseSidebar({
         <SidebarTrigger className="group-data-[collapsible=icon]:rotate-180" />
       </SidebarHeader>
 
-      <SidebarContent className="p-2">
+      <SidebarContent>
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
@@ -88,7 +89,32 @@ export function MediaVerseSidebar({
           </SidebarMenuItem>
         </SidebarMenu>
         
-        <Accordion type="multiple" defaultValue={['collections', 'smart', 'categories']} className="w-full">
+        <Accordion type="multiple" defaultValue={['main', 'collections', 'smart', 'categories']} className="w-full">
+            <AccordionItem value="main" className="border-none">
+                <AccordionTrigger className="px-2 text-xs font-semibold text-muted-foreground uppercase hover:no-underline justify-start gap-1 group-data-[collapsible=icon]:hidden">
+                    <ChevronDown className="w-4 h-4 transition-transform duration-200 [&[data-state=open]]:-rotate-90"/> Library
+                </AccordionTrigger>
+                <AccordionContent className="p-0 pl-2">
+                    <SidebarMenu>
+                      <SidebarMenuItem>
+                          <SidebarMenuButton asChild isActive={isViewActive("uploads")}>
+                            <Link href="/uploads">
+                                <UploadCloud/>
+                                <span>Manage Uploads</span>
+                            </Link>
+                          </SidebarMenuButton>
+                      </SidebarMenuItem>
+                       <SidebarMenuItem>
+                          <SidebarMenuButton asChild isActive={isViewActive("ai-assistant")}>
+                            <Link href="/ai-assistant">
+                                <Bot />
+                                <span>AI Assistant</span>
+                            </Link>
+                          </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    </SidebarMenu>
+                </AccordionContent>
+            </AccordionItem>
             <AccordionItem value="collections" className="border-none">
                 <AccordionTrigger className="px-2 text-xs font-semibold text-muted-foreground uppercase hover:no-underline justify-start gap-1 group-data-[collapsible=icon]:hidden">
                     <ChevronDown className="w-4 h-4 transition-transform duration-200 [&[data-state=open]]:-rotate-90"/> Collections
@@ -192,19 +218,13 @@ export function MediaVerseSidebar({
                                 <span>Manage Categories</span>
                             </SidebarMenuButton>
                         </SidebarMenuItem>
-                        <SidebarMenuItem>
-                            <SidebarMenuButton className="text-muted-foreground hover:text-foreground">
-                                <Bot />
-                                <span>AI Suggestions</span>
-                            </SidebarMenuButton>
-                        </SidebarMenuItem>
                     </SidebarMenu>
                 </AccordionContent>
             </AccordionItem>
         </Accordion>
       </SidebarContent>
 
-      <SidebarFooter className="p-4 mt-auto group-data-[collapsible=icon]:hidden">
+      <SidebarFooter className="mt-auto">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton tooltip="Settings" onClick={onSettingsClick}>
@@ -217,3 +237,5 @@ export function MediaVerseSidebar({
     </Sidebar>
   );
 }
+
+export const MediaVerseSidebar = React.memo(MemoizedSidebar);

@@ -2,7 +2,7 @@
 "use client";
 
 import * as React from 'react';
-import type { MediaFile, Category, FavPart, AppSettings, View } from '@/types';
+import type { MediaFile, Category, FavPart, AppSettings, View, UploadTask } from '@/types';
 import { useToast } from './use-toast';
 
 const defaultSettings: AppSettings = {
@@ -23,6 +23,8 @@ const defaultSettings: AppSettings = {
     thumbnailFit: 'cover',
     showRating: true,
     openInExternalPlayer: false,
+    sidebarSize: 20,
+    sidebarCollapsed: false,
 };
 
 type FilterType = "all" | "video" | "image" | "audio" | "document" | "archive" | "short-form";
@@ -35,6 +37,7 @@ export function useMediaState() {
   const [activeView, setActiveView] = React.useState<View>("dashboard");
   const [searchQuery, setSearchQuery] = React.useState("");
   const [filterType, setFilterType] = React.useState<FilterType>("all");
+  const [uploadTasks, setUploadTasks] = React.useState<UploadTask[]>([]);
   const { toast } = useToast();
 
   // Load state from localStorage on initial mount
@@ -117,7 +120,7 @@ export function useMediaState() {
       media = media.filter((file) => file.isFavorite);
     } else if (typeof activeView === "object" && "id" in activeView) {
       media = media.filter((file) => file.category === activeView.name);
-    } else if (typeof activeView === 'string' && activeView !== 'dashboard' && activeView !== 'comparison') {
+    } else if (typeof activeView === 'string' && !['dashboard', 'comparison', 'uploads', 'ai-assistant'].includes(activeView)) {
         let smartFilteredMedia = [...media];
         switch(activeView) {
             case 'recent':
@@ -217,5 +220,7 @@ export function useMediaState() {
     setSearchQuery,
     filterType,
     setFilterType: setFilterType as React.Dispatch<React.SetStateAction<"all" | "video" | "image" | "audio" | "document" | "archive" | "short-form">>,
+    uploadTasks,
+    setUploadTasks
   }
 }

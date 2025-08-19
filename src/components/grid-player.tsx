@@ -9,21 +9,11 @@ import { VideoCell } from "./video-cell";
 import { GridPlayerControls } from "./grid-player-controls";
 import { SnapshotGallery } from "./snapshot-gallery";
 import { useToast } from "@/hooks/use-toast";
-import { Button } from "./ui/button";
-import { FolderOpen, Grid, HelpCircle, Save, UploadCloud } from "lucide-react";
-import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
-import { WhatsNewDialog } from "./whats-new-dialog";
 import { HelpDialog } from "./help-dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { StateManagerPopover } from "./state-manager-popover";
 import { CellFullscreenPlayer } from "./cell-fullscreen-player";
 import { DndContext, type DragEndEvent } from "@dnd-kit/core";
+import { useMediaState } from "@/hooks/use-media-state";
+import { WhatsNewDialog } from "./whats-new-dialog";
 
 export type GridType = "1x1" | "2x1" | "1x2" | "2x2" | "3x2" | "3x3" | "4x3" | "4x4";
 
@@ -60,7 +50,7 @@ export const initialCellState: Omit<VideoCellState, 'media'> = {
 
 const APP_VERSION = "2.0";
 
-const GridPlayerComponent = ({ allMediaFiles, processFiles }: { allMediaFiles: MediaFile[], processFiles: (files: File[]) => Promise<void> }) => {
+const GridPlayerComponent = ({ allMediaFiles }: { allMediaFiles: MediaFile[] }) => {
   const [gridType, setGridType] = React.useState<GridType>("2x2");
   const [gridState, setGridState] = React.useState<VideoCellState[]>([]);
   const [hasLoaded, setHasLoaded] = React.useState(false);
@@ -89,6 +79,7 @@ const GridPlayerComponent = ({ allMediaFiles, processFiles }: { allMediaFiles: M
   const { toast } = useToast();
 
   const [savedStates, setSavedStates] = React.useState<GridStatePreset[]>([]);
+  const { setUploadTasks, setMediaFiles } = useMediaState();
 
   // Load saved state from localStorage on initial mount
   React.useEffect(() => {
@@ -128,7 +119,7 @@ const GridPlayerComponent = ({ allMediaFiles, processFiles }: { allMediaFiles: M
        }, 1000);
     }
 
-  }, [allMediaFiles]);
+  }, [allMediaFiles, gridType]);
 
   // Save state to localStorage whenever it changes
   React.useEffect(() => {
@@ -403,7 +394,25 @@ const GridPlayerComponent = ({ allMediaFiles, processFiles }: { allMediaFiles: M
       const videoFile = files.find(f => f.type.startsWith('video/'));
       if(videoFile) {
         setActiveSlot(dragOverSlot);
-        await processFiles([videoFile]);
+        // This is a simplified processFiles just for the drop.
+        const newMedia: MediaFile = {
+            id: `local-${Date.now()}-${videoFile.name}`,
+            type: 'video',
+            title: videoFile.name,
+            url: URL.createObjectURL(videoFile),
+            isLocal: true,
+            thumbnailUrl: '', // Thumbnails can be generated on the uploads page
+            category: 'Uncategorized',
+            tags: ['new', 'local'],
+            isFavorite: false,
+            rating: 0,
+            metadata: {
+              size: videoFile.size,
+              createdAt: new Date().toISOString(),
+            },
+        };
+        setMediaFiles(prev => [newMedia, ...prev]);
+        handleSelectMedia(newMedia);
       } else {
         toast({ variant: 'destructive', title: "Invalid File", description: "Please drop a video file."})
       }

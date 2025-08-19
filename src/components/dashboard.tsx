@@ -29,12 +29,10 @@ import {
   Folder,
   X,
   Smartphone,
-  ChevronDown,
-  FolderUp,
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
-import type { MediaFile, Category, FavPart, AppSettings, View, UploadTask } from "@/types";
+import type { MediaFile, Category, FavPart, AppSettings, View } from "@/types";
 import { useMediaState } from "@/hooks/use-media-state";
 
 import { MediaGrid } from "./media-grid";
@@ -45,83 +43,17 @@ import { CategorySuggestion } from "./category-suggestion";
 import { SettingsDialog } from "./settings-dialog";
 import { GridSettingsPopover } from "./grid-settings-popover";
 import { GridPlayer } from "./grid-player";
-import { UploadProgress } from "./upload-progress";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from "./ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, DropdownMenuItem, DropdownMenuSeparator } from "./ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "./ui/alert-dialog";
 import { ManageTagsDialog } from "./manage-tags-dialog";
 import { ManageCategoriesDialog } from "./manage-categories-dialog";
 import { DndContext, type DragEndEvent } from "@dnd-kit/core";
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "./ui/resizable";
+import { DndProvider } from "react-dnd";
+import { HTML5Backend } from "react-dnd-html5-backend";
+import Link from "next/link";
 
-
-async function generateVideoThumbnail(
-  file: File,
-  onProgress: (progress: number) => void
-): Promise<{ thumbnailUrl: string; resolution: string; duration: number }> {
-    return new Promise((resolve, reject) => {
-        const video = document.createElement('video');
-        video.preload = 'metadata';
-        video.src = URL.createObjectURL(file);
-
-        let thumbnailCaptured = false;
-
-        video.onloadeddata = () => {
-            onProgress(30);
-            setTimeout(() => {
-                if (!thumbnailCaptured) {
-                    video.currentTime = Math.min(1, video.duration / 2);
-                }
-            }, 200);
-        };
-
-        video.onseeked = () => {
-            if (thumbnailCaptured) return;
-            thumbnailCaptured = true;
-            onProgress(70);
-            
-            const canvas = document.createElement('canvas');
-            const resolution = `${video.videoWidth}x${video.videoHeight}`;
-
-            if (video.videoWidth === 0 || video.videoHeight === 0) {
-                 resolve({ 
-                    thumbnailUrl: '', // Will be handled by the card
-                    resolution: 'N/A',
-                    duration: video.duration || 0
-                 });
-                 URL.revokeObjectURL(video.src);
-                 return;
-            }
-
-            canvas.width = video.videoWidth;
-            canvas.height = video.videoHeight;
-            const ctx = canvas.getContext('2d');
-            
-            if (ctx) {
-                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-                onProgress(90);
-                resolve({
-                    thumbnailUrl: canvas.toDataURL('image/jpeg', 0.8), 
-                    resolution,
-                    duration: video.duration
-                });
-            } else {
-                 resolve({ 
-                    thumbnailUrl: '',
-                    resolution: 'N/A',
-                    duration: video.duration || 0
-                 });
-            }
-            URL.revokeObjectURL(video.src);
-            onProgress(100);
-        };
-
-        video.onerror = (e) => {
-            console.error("Video processing error:", e);
-            reject(new Error("Error processing video file."));
-            URL.revokeObjectURL(video.src);
-        };
-    });
-}
 
 const sortOptions = [
     { value: 'createdAt-desc', label: 'Newest First' },
@@ -163,6 +95,7 @@ export function Dashboard() {
     setSearchQuery,
     filterType,
     setFilterType,
+    uploadTasks
   } = useMediaState();
 
   const [layout, setLayout] = React.useState<"grid" | "list">("grid");
@@ -170,10 +103,7 @@ export function Dashboard() {
   const [selectedClip, setSelectedClip] = React.useState<FavPart | null>(null);
   const [mediaForSuggestion, setMediaForSuggestion] = React.useState<MediaFile | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = React.useState(false);
-  const [uploadTasks, setUploadTasks] = React.useState<UploadTask[]>([]);
-
-  const fileInputRef = React.useRef<HTMLInputElement>(null);
-  const folderInputRef = React.useRef<HTMLInputElement>(null);
+  
   const { toast } = useToast();
 
   const [isSelectionMode, setIsSelectionMode] = React.useState(false);
@@ -265,102 +195,6 @@ export function Dashboard() {
     setMediaFiles(prev => prev.map(m => m.id === mediaId ? { ...m, metadata: { ...m.metadata, lastPlayed: progress } } : m));
   }, [setMediaFiles]);
 
-  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = event.target.files;
-    if (!files || files.length === 0) return;
-    await processFiles(Array.from(files));
-     if (fileInputRef.current) {
-        fileInputRef.current.value = "";
-    }
-     if (folderInputRef.current) {
-        folderInputRef.current.value = "";
-    }
-  };
-  
- const processFiles = async (files: File[]) => {
-    if (files.length === 0) return;
-    
-    const initialTasks: UploadTask[] = files.map(file => ({
-      id: `upload-${file.name}-${Date.now()}`,
-      name: file.name,
-      progress: 0,
-      status: 'starting'
-    }));
-
-    setUploadTasks(prev => [...initialTasks, ...prev]);
-
-    let successfulUploads = 0;
-    
-    for (const task of initialTasks) {
-      const file = files.find(f => f.name === task.name);
-      if (!file) continue;
-
-      try {
-        const updateProgress = (progress: number, status?: string) => {
-          setUploadTasks(prev => prev.map(t => t.id === task.id ? { ...t, progress, status: status || t.status } : t));
-        };
-        
-        updateProgress(5, 'analyzing');
-
-        let fileType: MediaFile['type'] = 'document';
-        let thumbnailUrl = '';
-        let resolution;
-        let duration;
-
-        if (file.type.startsWith('video')) {
-            fileType = 'video';
-            updateProgress(10, 'processing thumbnail');
-            const videoData = await generateVideoThumbnail(file, (p) => updateProgress(10 + (p * 0.8)));
-            thumbnailUrl = videoData.thumbnailUrl;
-            resolution = videoData.resolution;
-            duration = videoData.duration;
-        } else if (file.type.startsWith('audio')) {
-            fileType = 'audio';
-            updateProgress(100, 'complete');
-        } else if (file.type.startsWith('image')) {
-            fileType = 'image';
-            thumbnailUrl = await new Promise(resolve => {
-                const reader = new FileReader();
-                reader.onload = e => resolve(e.target?.result as string);
-                reader.readAsDataURL(file);
-            });
-            updateProgress(100, 'complete');
-        } else if (file.name.match(/\.(zip|rar|7z|tar)$/i)) {
-            fileType = 'archive';
-            updateProgress(100, 'complete');
-        } else {
-             fileType = 'document';
-             updateProgress(100, 'complete');
-        }
-        
-        const newMedia: MediaFile = {
-            id: `local-${Date.now()}-${file.name}`,
-            type: fileType,
-            title: file.name,
-            url: URL.createObjectURL(file),
-            isLocal: true,
-            thumbnailUrl: thumbnailUrl,
-            category: 'Uncategorized',
-            tags: ['new', 'local'],
-            isFavorite: false,
-            rating: 0,
-            metadata: {
-              size: file.size,
-              createdAt: new Date().toISOString(),
-              resolution,
-              duration
-            },
-        };
-        updateProgress(100, 'complete');
-        setMediaFiles(prev => [newMedia, ...prev]);
-        successfulUploads++;
-      } catch (error) {
-        console.error("File processing failed:", error);
-        setUploadTasks(prev => prev.map(t => t.id === task.id ? { ...t, progress: 100, status: 'error' } : t));
-      }
-    }
-  }
-
   const handleToggleFavorite = React.useCallback((id: string, e?: React.MouseEvent) => {
     e?.stopPropagation();
     setMediaFiles((prev) =>
@@ -447,6 +281,8 @@ export function Dashboard() {
     if (activeView === "duplicates") return "Duplicates";
     if (activeView === "untagged") return "Untagged";
     if (activeView === "comparison") return "Grid Player";
+    if (activeView === "uploads") return "Manage Uploads";
+    if (activeView === "ai-assistant") return "AI Assistant";
     if (searchQuery) return `Search results for "${searchQuery}"`;
     if (typeof activeView === "object" && "name" in activeView) return activeView.name;
     return "MediaVerse";
@@ -545,183 +381,168 @@ export function Dashboard() {
 
   return (
     <>
+      <DndProvider backend={HTML5Backend}>
       <DndContext onDragEnd={handleDragEnd} onDragOver={({ over }) => setCategoryToDragOver(over ? String(over.id) : null)}>
         <SidebarProvider>
-          <MediaVerseSidebar
-            activeView={activeView}
-            setActiveView={setActiveView}
-            categories={categories}
-            onSettingsClick={() => setIsSettingsOpen(true)}
-            onManageCategories={() => setIsCategoriesDialogOpen(true)}
-            categoryToDragOver={categoryToDragOver}
-          />
-          <SidebarInset>
-            {activeView === 'comparison' ? (
-              <GridPlayer
-                  allMediaFiles={mediaFiles}
-                  processFiles={processFiles}
-                />
-            ) : (
-            <>
-                <div className="h-16 flex flex-row items-center justify-between border-b px-4 lg:px-6 bg-card sticky top-0 z-10">
-                  <div className="flex items-center gap-4">
-                    <h1 className="text-xl font-headline font-semibold tracking-tight">{getHeaderTitle()}</h1>
-                    <AnimatePresence>
-                    {filteredMedia.length > 0 && (
-                      <motion.div initial={{opacity: 0}} animate={{opacity: 1}} exit={{opacity: 0}}>
-                        <span className="text-sm text-muted-foreground">{filteredMedia.length} items</span>
-                      </motion.div>
-                    )}
-                    </AnimatePresence>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    
-                        <div className="relative w-full max-w-sm hidden md:block">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                            <Input type="search" placeholder="Search files, tags..." className="pl-9 bg-background/80 focus:bg-background transition-colors" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
-                        </div>
+          <ResizablePanelGroup direction="horizontal" onLayout={(sizes) => setSettings({...settings, sidebarSize: sizes[0]})}>
+            <ResizablePanel 
+              defaultSize={settings.sidebarSize} 
+              minSize={15} 
+              maxSize={25}
+              collapsible 
+              collapsedSize={3.5}
+              onCollapse={() => setSettings({...settings, sidebarCollapsed: true})}
+              onExpand={() => setSettings({...settings, sidebarCollapsed: false})}
+              className={cn("min-w-[50px] transition-all duration-300", settings.sidebarCollapsed && "min-w-[56px]")}
+            >
+              <MediaVerseSidebar
+                  activeView={activeView}
+                  setActiveView={setActiveView}
+                  categories={categories}
+                  onSettingsClick={() => setIsSettingsOpen(true)}
+                  onManageCategories={() => setIsCategoriesDialogOpen(true)}
+                  categoryToDragOver={categoryToDragOver}
+              />
+            </ResizablePanel>
+            <ResizableHandle withHandle />
+            <ResizablePanel defaultSize={100 - settings.sidebarSize}>
+               {activeView === 'comparison' ? (
+                <GridPlayer
+                    allMediaFiles={mediaFiles}
+                  />
+              ) : (
+              <SidebarInset>
+                  <div className="h-16 flex flex-row items-center justify-between border-b px-4 lg:px-6 bg-card sticky top-0 z-10">
+                    <div className="flex items-center gap-4">
+                      <h1 className="text-xl font-headline font-semibold tracking-tight">{getHeaderTitle()}</h1>
+                      <AnimatePresence>
+                      {filteredMedia.length > 0 && (
+                        <motion.div initial={{opacity: 0}} animate={{opacity: 1}} exit={{opacity: 0}}>
+                          <span className="text-sm text-muted-foreground">{filteredMedia.length} items</span>
+                        </motion.div>
+                      )}
+                      </AnimatePresence>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      
+                          <div className="relative w-full max-w-sm hidden md:block">
+                              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                              <Input type="search" placeholder="Search files, tags..." className="pl-9 bg-background/80 focus:bg-background transition-colors" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+                          </div>
 
-                        <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                                <Button variant="outline">
-                                    <Filter className="w-4 h-4 mr-2"/>
-                                    {filterOptions.find(o => o.value === filterType)?.label || 'Filter By'}
-                                </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent>
-                                <DropdownMenuRadioGroup value={filterType} onValueChange={(v) => setFilterType(v as typeof filterType)}>
-                                    {filterOptions.map(option => (
-                                        <DropdownMenuRadioItem key={option.value} value={option.value}>
-                                            {option.icon && React.createElement(option.icon, {className: "w-4 h-4 mr-2"})}
-                                            {option.label}
-                                        </DropdownMenuRadioItem>
-                                    ))}
-                                </DropdownMenuRadioGroup>
-                            </DropdownMenuContent>
-                        </DropdownMenu>
-                        
-                        <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                                <Button variant="outline">
-                                    <ArrowUpDown className="w-4 h-4 mr-2"/>
-                                    {sortOptions.find(o => o.value === settings.defaultSort)?.label || 'Sort By'}
-                                </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent>
-                                <DropdownMenuRadioGroup value={settings.defaultSort} onValueChange={(v) => setSettings({...settings, defaultSort: v as AppSettings['defaultSort']})}>
-                                    {sortOptions.map(option => (
-                                        <DropdownMenuRadioItem key={option.value} value={option.value}>
-                                            {option.label}
-                                        </DropdownMenuRadioItem>
-                                    ))}
-                                </DropdownMenuRadioGroup>
-                            </DropdownMenuContent>
-                        </DropdownMenu>
+                          <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                  <Button variant="outline">
+                                      <Filter className="w-4 h-4 mr-2"/>
+                                      {filterOptions.find(o => o.value === filterType)?.label || 'Filter By'}
+                                  </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent>
+                                  <DropdownMenuRadioGroup value={filterType} onValueChange={(v) => setFilterType(v as typeof filterType)}>
+                                      {filterOptions.map(option => (
+                                          <DropdownMenuRadioItem key={option.value} value={option.value}>
+                                              {option.icon && React.createElement(option.icon, {className: "w-4 h-4 mr-2"})}
+                                              {option.label}
+                                          </DropdownMenuRadioItem>
+                                      ))}
+                                  </DropdownMenuRadioGroup>
+                              </DropdownMenuContent>
+                          </DropdownMenu>
+                          
+                          <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                  <Button variant="outline">
+                                      <ArrowUpDown className="w-4 h-4 mr-2"/>
+                                      {sortOptions.find(o => o.value === settings.defaultSort)?.label || 'Sort By'}
+                                  </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent>
+                                  <DropdownMenuRadioGroup value={settings.defaultSort} onValueChange={(v) => setSettings({...settings, defaultSort: v as AppSettings['defaultSort']})}>
+                                      {sortOptions.map(option => (
+                                          <DropdownMenuRadioItem key={option.value} value={option.value}>
+                                              {option.label}
+                                          </DropdownMenuRadioItem>
+                                      ))}
+                                  </DropdownMenuRadioGroup>
+                              </DropdownMenuContent>
+                          </DropdownMenu>
 
-                        {isFilteredView && (
-                            <Button variant="ghost" size="sm" onClick={resetFilters} className="text-muted-foreground">
-                                <XCircle className="w-4 h-4 mr-2"/>
-                                Clear
-                            </Button>
-                        )}
+                          {isFilteredView && (
+                              <Button variant="ghost" size="sm" onClick={resetFilters} className="text-muted-foreground">
+                                  <XCircle className="w-4 h-4 mr-2"/>
+                                  Clear
+                              </Button>
+                          )}
 
-                        <div className="bg-muted p-0.5 rounded-md hidden md:flex items-center">
-                            <Button variant={layout === 'grid' ? 'secondary' : 'ghost'} size="icon" className="h-8 w-8" onClick={() => setLayout('grid')}><LayoutGrid className="w-4 h-4"/></Button>
-                            <Button variant={layout === 'list' ? 'secondary' : 'ghost'} size="icon" className="h-8 w-8" onClick={() => setLayout('list')}><List className="w-4 h-4"/></Button>
-                        </div>
+                          <div className="bg-muted p-0.5 rounded-md hidden md:flex items-center">
+                              <Button variant={layout === 'grid' ? 'secondary' : 'ghost'} size="icon" className="h-8 w-8" onClick={() => setLayout('grid')}><LayoutGrid className="w-4 h-4"/></Button>
+                              <Button variant={layout === 'list' ? 'secondary' : 'ghost'} size="icon" className="h-8 w-8" onClick={() => setLayout('list')}><List className="w-4 h-4"/></Button>
+                          </div>
 
-                        <Button variant="outline" onClick={() => setIsSelectionMode(!isSelectionMode)}>
-                          <CheckSquare className="w-4 h-4 mr-2"/>
-                          Select
-                        </Button>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="default">
+                          <Button variant="outline" onClick={() => setIsSelectionMode(!isSelectionMode)}>
+                            <CheckSquare className="w-4 h-4 mr-2"/>
+                            Select
+                          </Button>
+                          
+                          <Button asChild variant="default">
+                            <Link href="/uploads">
                               {inProgressTaskCount > 0 ? <Loader2 className="h-4 w-4 mr-2 animate-spin"/> : <Upload className="h-4 w-4 mr-2"/>}
                               {inProgressTaskCount > 0 ? `Uploading (${inProgressTaskCount})` : 'Upload'}
-                              <ChevronDown className="w-4 h-4 ml-2"/>
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                              <DropdownMenuItem onClick={() => fileInputRef.current?.click()}>
-                                  <Upload className="w-4 h-4 mr-2"/>
-                                  Upload Files
-                              </DropdownMenuItem>
-                              <DropdownMenuItem onClick={() => folderInputRef.current?.click()}>
-                                  <FolderUp className="w-4 h-4 mr-2"/>
-                                  Upload Folder
-                              </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                            </Link>
+                          </Button>
+                          
+                          <GridSettingsPopover settings={settings} setSettings={setSettings}>
+                              <Button variant="ghost" size="icon"><SlidersHorizontal /></Button>
+                          </GridSettingsPopover>
 
-                        <input
-                            type="file"
-                            ref={fileInputRef}
-                            onChange={handleFileUpload}
-                            className="hidden"
-                            multiple
-                        />
-                        <input
-                            type="file"
-                            ref={folderInputRef}
-                            onChange={handleFileUpload}
-                            className="hidden"
-                            multiple
-                            // @ts-ignore
-                            webkitdirectory=""
-                            mozdirectory=""
-                        />
-                        
-                        <GridSettingsPopover settings={settings} setSettings={setSettings}>
-                            <Button variant="ghost" size="icon"><SlidersHorizontal /></Button>
-                        </GridSettingsPopover>
-
+                    </div>
                   </div>
-                </div>
-                <div className="p-4 lg:p-6 bg-background/50">
-                  <AnimatePresence mode="wait">
-                    <motion.div
-                      key={activeView === 'dashboard' ? `${filterType}-${searchQuery}` : (typeof activeView === 'string' ? `${activeView}-${searchQuery}` : `${activeView.id}-${searchQuery}`)}
-                      initial={{ opacity: 0, y: 20 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -20 }}
-                      transition={{ duration: settings.enableAnimations ? (settings.animationSpeed === 'fast' ? 0.1 : settings.animationSpeed === 'slow' ? 0.5 : 0.2) : 0 }}
-                    >
-                      {activeView === "fav-parts" ? (
-                        <FavPartsList 
-                          favParts={favParts} 
-                          mediaFiles={mediaFiles} 
-                          onPlayClip={handlePlayClip}
-                          onDeleteClip={handleDeleteClip}
-                          settings={settings}
-                        />
-                      ) : (
-                        <MediaGrid
-                          mediaFiles={filteredMedia}
-                          layout={layout}
-                          settings={settings}
-                          onSelectMedia={handleSelectMedia}
-                          onToggleFavorite={handleToggleFavorite}
-                          onSuggestCategory={setMediaForSuggestion}
-                          onRatingChange={handleRatingChange}
-                          onTitleChange={handleTitleChange}
-                          onDeleteFile={(id) => {
-                            setFileToDelete(id);
-                            setShowDeleteConfirm(true);
-                          }}
-                          isSelectionMode={isSelectionMode}
-                          selectedFileIds={selectedFileIds}
-                          onToggleSelection={handleToggleSelection}
-                        />
-                      )}
-                    </motion.div>
-                  </AnimatePresence>
-                </div>
-            </>
-            )}
-          </SidebarInset>
+                  <div className="p-4 lg:p-6 bg-background/50">
+                    <AnimatePresence mode="wait">
+                      <motion.div
+                        key={activeView === 'dashboard' ? `${filterType}-${searchQuery}` : (typeof activeView === 'string' ? `${activeView}-${searchQuery}` : `${activeView.id}-${searchQuery}`)}
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -20 }}
+                        transition={{ duration: settings.enableAnimations ? (settings.animationSpeed === 'fast' ? 0.1 : settings.animationSpeed === 'slow' ? 0.5 : 0.2) : 0 }}
+                      >
+                        {activeView === "fav-parts" ? (
+                          <FavPartsList 
+                            favParts={favParts} 
+                            mediaFiles={mediaFiles} 
+                            onPlayClip={handlePlayClip}
+                            onDeleteClip={handleDeleteClip}
+                            settings={settings}
+                          />
+                        ) : (
+                          <MediaGrid
+                            mediaFiles={filteredMedia}
+                            layout={layout}
+                            settings={settings}
+                            onSelectMedia={handleSelectMedia}
+                            onToggleFavorite={handleToggleFavorite}
+                            onSuggestCategory={setMediaForSuggestion}
+                            onRatingChange={handleRatingChange}
+                            onTitleChange={handleTitleChange}
+                            onDeleteFile={(id) => {
+                              setFileToDelete(id);
+                              setShowDeleteConfirm(true);
+                            }}
+                            isSelectionMode={isSelectionMode}
+                            selectedFileIds={selectedFileIds}
+                            onToggleSelection={handleToggleSelection}
+                          />
+                        )}
+                      </motion.div>
+                    </AnimatePresence>
+                  </div>
+              </SidebarInset>
+              )}
+            </ResizablePanel>
+          </ResizablePanelGroup>
         </SidebarProvider>
       </DndContext>
+      </DndProvider>
       
       <AnimatePresence>
         {selectedMedia?.type === 'video' && selectedVideoIndex !== -1 && (
@@ -860,8 +681,6 @@ export function Dashboard() {
         setSettings={setSettings}
         onDeleteData={handleDeleteData}
       />
-      
-      <UploadProgress tasks={uploadTasks} onClearCompleted={() => setUploadTasks(tasks => tasks.filter(t => t.status !== 'complete' && t.status !== 'error'))}/>
     </>
   );
 }

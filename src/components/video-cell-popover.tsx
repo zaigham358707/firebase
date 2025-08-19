@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Settings, Repeat, RotateCw, FlipHorizontal, Camera, Volume2, SlidersHorizontal, RefreshCw, Play, MonitorPlay, Waves } from "lucide-react";
+import { Settings, Repeat, RotateCw, FlipHorizontal, Camera, Volume2, SlidersHorizontal, RefreshCw, MonitorPlay, Waves } from "lucide-react";
 import type { VideoCellState } from "@/types";
 import { Slider } from "./ui/slider";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "./ui/accordion";
@@ -31,48 +31,8 @@ export function VideoCellPopover({
 }: VideoCellPopoverProps) {
   const { isLooping, isMuted, aspectRatio, transform, playbackRate, volume } = cellState;
   
-  const popoverRef = React.useRef<HTMLDivElement>(null);
-  const [position, setPosition] = React.useState({ x: 0, y: 0 });
-  const isDragging = React.useRef(false);
-  const offset = React.useRef({ x: 0, y: 0 });
-
-  const handleMouseDown = (e: React.MouseEvent) => {
-    if (!inFullscreen) return;
-    isDragging.current = true;
-    if (popoverRef.current) {
-        const rect = popoverRef.current.getBoundingClientRect();
-        offset.current = {
-            x: e.clientX - rect.left,
-            y: e.clientY - rect.top
-        };
-    }
-    document.addEventListener('mousemove', handleMouseMove);
-    document.addEventListener('mouseup', handleMouseUp);
-    e.stopPropagation();
-  };
-
-  const handleMouseMove = (e: MouseEvent) => {
-    if (!isDragging.current) return;
-    setPosition({
-        x: e.clientX - offset.current.x,
-        y: e.clientY - offset.current.y
-    });
-  };
-
-  const handleMouseUp = () => {
-    isDragging.current = false;
-    document.removeEventListener('mousemove', handleMouseMove);
-    document.removeEventListener('mouseup', handleMouseUp);
-  };
-
-  React.useEffect(() => {
-    return () => {
-        document.removeEventListener('mousemove', handleMouseMove);
-        document.removeEventListener('mouseup', handleMouseUp);
-    };
-  }, []);
-
-
+  const popoverRef = React.useRef<HTMLButtonElement>(null);
+  
   const resetTransforms = () => {
      updateGridState(index, { 
       transform: {
@@ -88,16 +48,34 @@ export function VideoCellPopover({
   }
   
   const popoverButton = (
-    <Button variant="ghost" size="icon" className={cn("h-7 w-7", inFullscreen && "text-white hover:bg-white/20 hover:text-white rounded-full")} onClick={e => e.stopPropagation()}>
+    <Button ref={popoverRef} variant="ghost" size="icon" className={cn("h-7 w-7", inFullscreen && "text-white hover:bg-white/20 hover:text-white rounded-full")} onClick={e => e.stopPropagation()}>
       <Settings className="h-4 w-4" />
     </Button>
   );
   
-  const popoverStyle = inFullscreen ? {
-      position: 'fixed',
-      left: `${position.x}px`,
-      top: `${position.y}px`,
-  } : {};
+  const handleDrag = (e: React.PointerEvent) => {
+      const target = e.currentTarget as HTMLElement;
+      const popoverContent = target.closest('[data-radix-popper-content-wrapper]') as HTMLElement | null;
+
+      if (popoverContent) {
+          popoverContent.style.position = 'fixed';
+          
+          const onMouseMove = (moveEvent: PointerEvent) => {
+              popoverContent.style.left = `${moveEvent.clientX - e.nativeEvent.offsetX}px`;
+              popoverContent.style.top = `${moveEvent.clientY - e.nativeEvent.offsetY}px`;
+          };
+
+          const onMouseUp = () => {
+              document.removeEventListener('pointermove', onMouseMove);
+              document.removeEventListener('pointerup', onMouseUp);
+          };
+
+          document.addEventListener('pointermove', onMouseMove);
+          document.addEventListener('pointerup', onMouseUp);
+      }
+      e.preventDefault();
+  };
+
 
   return (
     <Popover>
@@ -107,22 +85,15 @@ export function VideoCellPopover({
       ) : (
           <Tooltip><TooltipTrigger asChild>{popoverButton}</TooltipTrigger><TooltipContent side="top"><p>Video Settings</p></TooltipContent></Tooltip>
       )}
-      <PopoverContent 
-        ref={popoverRef}
-        style={popoverStyle}
+      <PopoverContent
         className="w-80 p-0" 
         onClick={e => e.stopPropagation()} 
         onMouseDown={e => { if(inFullscreen) e.stopPropagation() } }
-        side={inFullscreen ? "top" : "left"}
+        side={inFullscreen ? "bottom" : "left"}
         align="end"
         sideOffset={inFullscreen ? 8 : 4}
-        onInteractOutside={(e) => {
-            if (isDragging.current) {
-                e.preventDefault();
-            }
-        }}
       >
-        <div onMouseDown={handleMouseDown} className={cn("p-3", inFullscreen && "cursor-grab active:cursor-grabbing")}>
+        <div onPointerDown={inFullscreen ? handleDrag : undefined} className={cn("p-3", inFullscreen && "cursor-grab active:cursor-grabbing")}>
           <h4 className="font-medium leading-none">Video Settings</h4>
           <p className="text-xs text-muted-foreground">Adjust properties for this video.</p>
         </div>

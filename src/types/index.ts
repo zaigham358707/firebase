@@ -6,7 +6,7 @@ export interface Category {
   count: number;
 }
 
-export type View = 'dashboard' | 'favorites' | 'fav-parts' | 'recent' | 'large-files' | 'duplicates' | 'untagged' | 'comparison' | Category | 'search';
+export type View = 'dashboard' | 'favorites' | 'fav-parts' | 'recent' | 'large-files' | 'duplicates' | 'untagged' | 'comparison' | 'uploads' | 'ai-assistant' | Category | 'search';
 
 export interface MediaFile {
   id: string;
@@ -57,6 +57,8 @@ export interface AppSettings {
     defaultSort: 'createdAt-desc' | 'createdAt-asc' | 'title-asc' | 'title-desc' | 'size-asc' | 'size-desc' | 'rating-asc' | 'rating-desc' | 'duration-desc' | 'duration-asc' | 'resolution-desc' | 'resolution-asc';
     thumbnailFit: 'cover' | 'contain';
     openInExternalPlayer: boolean;
+    sidebarSize: number;
+    sidebarCollapsed: boolean;
 }
 
 export interface VideoCellState {
