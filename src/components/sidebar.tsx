@@ -97,19 +97,15 @@ const MemoizedSidebar = ({
                 <AccordionContent className="p-0 pl-2">
                     <SidebarMenu>
                       <SidebarMenuItem>
-                          <SidebarMenuButton asChild isActive={isViewActive("uploads")}>
-                            <Link href="/uploads">
+                          <SidebarMenuButton onClick={() => setActiveView("uploads")} isActive={isViewActive("uploads")}>
                                 <UploadCloud/>
                                 <span>Manage Uploads</span>
-                            </Link>
                           </SidebarMenuButton>
                       </SidebarMenuItem>
                        <SidebarMenuItem>
-                          <SidebarMenuButton asChild isActive={isViewActive("ai-assistant")}>
-                            <Link href="/ai-assistant">
+                          <SidebarMenuButton onClick={() => setActiveView("ai-assistant")} isActive={isViewActive("ai-assistant")}>
                                 <Bot />
                                 <span>AI Assistant</span>
-                            </Link>
                           </SidebarMenuButton>
                       </SidebarMenuItem>
                     </SidebarMenu>

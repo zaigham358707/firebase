@@ -53,6 +53,8 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "./ui/resiz
 import { DndProvider } from "react-dnd";
 import { HTML5Backend } from "react-dnd-html5-backend";
 import Link from "next/link";
+import UploadsPage from "@/app/uploads/page";
+import AiAssistantPage from "@/app/ai-assistant/page";
 
 
 const sortOptions = [
@@ -379,6 +381,63 @@ export function Dashboard() {
     return uploadTasks.filter(t => t.status !== 'complete' && t.status !== 'error').length;
   }, [uploadTasks]);
 
+  const renderActiveView = () => {
+    switch (activeView) {
+      case 'uploads':
+        return <UploadsPage />;
+      case 'ai-assistant':
+        return <AiAssistantPage />;
+      case 'comparison':
+        return <GridPlayer allMediaFiles={mediaFiles} />;
+      case 'fav-parts':
+        return (
+          <div className="p-4 lg:p-6 bg-background/50">
+            <FavPartsList 
+              favParts={favParts} 
+              mediaFiles={mediaFiles} 
+              onPlayClip={handlePlayClip}
+              onDeleteClip={handleDeleteClip}
+              settings={settings}
+            />
+          </div>
+        );
+      default:
+        return (
+          <div className="p-4 lg:p-6 bg-background/50">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={activeView === 'dashboard' ? `${filterType}-${searchQuery}` : (typeof activeView === 'string' ? `${activeView}-${searchQuery}` : `${activeView.id}-${searchQuery}`)}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -20 }}
+                transition={{ duration: settings.enableAnimations ? (settings.animationSpeed === 'fast' ? 0.1 : settings.animationSpeed === 'slow' ? 0.5 : 0.2) : 0 }}
+              >
+                <MediaGrid
+                  mediaFiles={filteredMedia}
+                  layout={layout}
+                  settings={settings}
+                  onSelectMedia={handleSelectMedia}
+                  onToggleFavorite={handleToggleFavorite}
+                  onSuggestCategory={setMediaForSuggestion}
+                  onRatingChange={handleRatingChange}
+                  onTitleChange={handleTitleChange}
+                  onDeleteFile={(id) => {
+                    setFileToDelete(id);
+                    setShowDeleteConfirm(true);
+                  }}
+                  isSelectionMode={isSelectionMode}
+                  selectedFileIds={selectedFileIds}
+                  onToggleSelection={handleToggleSelection}
+                />
+              </motion.div>
+            </AnimatePresence>
+          </div>
+        );
+    }
+  };
+
+  const showHeader = !['comparison', 'uploads', 'ai-assistant'].includes(activeView as string);
+
   return (
     <>
       <DndProvider backend={HTML5Backend}>
@@ -406,138 +465,94 @@ export function Dashboard() {
             </ResizablePanel>
             <ResizableHandle withHandle />
             <ResizablePanel defaultSize={100 - settings.sidebarSize}>
-               {activeView === 'comparison' ? (
-                <GridPlayer
-                    allMediaFiles={mediaFiles}
-                  />
-              ) : (
               <SidebarInset>
-                  <div className="h-16 flex flex-row items-center justify-between border-b px-4 lg:px-6 bg-card sticky top-0 z-10">
-                    <div className="flex items-center gap-4">
-                      <h1 className="text-xl font-headline font-semibold tracking-tight">{getHeaderTitle()}</h1>
-                      <AnimatePresence>
-                      {filteredMedia.length > 0 && (
-                        <motion.div initial={{opacity: 0}} animate={{opacity: 1}} exit={{opacity: 0}}>
-                          <span className="text-sm text-muted-foreground">{filteredMedia.length} items</span>
-                        </motion.div>
-                      )}
-                      </AnimatePresence>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      
-                          <div className="relative w-full max-w-sm hidden md:block">
-                              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                              <Input type="search" placeholder="Search files, tags..." className="pl-9 bg-background/80 focus:bg-background transition-colors" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
-                          </div>
-
-                          <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                  <Button variant="outline">
-                                      <Filter className="w-4 h-4 mr-2"/>
-                                      {filterOptions.find(o => o.value === filterType)?.label || 'Filter By'}
-                                  </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent>
-                                  <DropdownMenuRadioGroup value={filterType} onValueChange={(v) => setFilterType(v as typeof filterType)}>
-                                      {filterOptions.map(option => (
-                                          <DropdownMenuRadioItem key={option.value} value={option.value}>
-                                              {option.icon && React.createElement(option.icon, {className: "w-4 h-4 mr-2"})}
-                                              {option.label}
-                                          </DropdownMenuRadioItem>
-                                      ))}
-                                  </DropdownMenuRadioGroup>
-                              </DropdownMenuContent>
-                          </DropdownMenu>
-                          
-                          <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                  <Button variant="outline">
-                                      <ArrowUpDown className="w-4 h-4 mr-2"/>
-                                      {sortOptions.find(o => o.value === settings.defaultSort)?.label || 'Sort By'}
-                                  </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent>
-                                  <DropdownMenuRadioGroup value={settings.defaultSort} onValueChange={(v) => setSettings({...settings, defaultSort: v as AppSettings['defaultSort']})}>
-                                      {sortOptions.map(option => (
-                                          <DropdownMenuRadioItem key={option.value} value={option.value}>
-                                              {option.label}
-                                          </DropdownMenuRadioItem>
-                                      ))}
-                                  </DropdownMenuRadioGroup>
-                              </DropdownMenuContent>
-                          </DropdownMenu>
-
-                          {isFilteredView && (
-                              <Button variant="ghost" size="sm" onClick={resetFilters} className="text-muted-foreground">
-                                  <XCircle className="w-4 h-4 mr-2"/>
-                                  Clear
-                              </Button>
-                          )}
-
-                          <div className="bg-muted p-0.5 rounded-md hidden md:flex items-center">
-                              <Button variant={layout === 'grid' ? 'secondary' : 'ghost'} size="icon" className="h-8 w-8" onClick={() => setLayout('grid')}><LayoutGrid className="w-4 h-4"/></Button>
-                              <Button variant={layout === 'list' ? 'secondary' : 'ghost'} size="icon" className="h-8 w-8" onClick={() => setLayout('list')}><List className="w-4 h-4"/></Button>
-                          </div>
-
-                          <Button variant="outline" onClick={() => setIsSelectionMode(!isSelectionMode)}>
-                            <CheckSquare className="w-4 h-4 mr-2"/>
-                            Select
-                          </Button>
-                          
-                          <Button asChild variant="default">
-                            <Link href="/uploads">
-                              {inProgressTaskCount > 0 ? <Loader2 className="h-4 w-4 mr-2 animate-spin"/> : <Upload className="h-4 w-4 mr-2"/>}
-                              {inProgressTaskCount > 0 ? `Uploading (${inProgressTaskCount})` : 'Upload'}
-                            </Link>
-                          </Button>
-                          
-                          <GridSettingsPopover settings={settings} setSettings={setSettings}>
-                              <Button variant="ghost" size="icon"><SlidersHorizontal /></Button>
-                          </GridSettingsPopover>
-
-                    </div>
-                  </div>
-                  <div className="p-4 lg:p-6 bg-background/50">
-                    <AnimatePresence mode="wait">
-                      <motion.div
-                        key={activeView === 'dashboard' ? `${filterType}-${searchQuery}` : (typeof activeView === 'string' ? `${activeView}-${searchQuery}` : `${activeView.id}-${searchQuery}`)}
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -20 }}
-                        transition={{ duration: settings.enableAnimations ? (settings.animationSpeed === 'fast' ? 0.1 : settings.animationSpeed === 'slow' ? 0.5 : 0.2) : 0 }}
-                      >
-                        {activeView === "fav-parts" ? (
-                          <FavPartsList 
-                            favParts={favParts} 
-                            mediaFiles={mediaFiles} 
-                            onPlayClip={handlePlayClip}
-                            onDeleteClip={handleDeleteClip}
-                            settings={settings}
-                          />
-                        ) : (
-                          <MediaGrid
-                            mediaFiles={filteredMedia}
-                            layout={layout}
-                            settings={settings}
-                            onSelectMedia={handleSelectMedia}
-                            onToggleFavorite={handleToggleFavorite}
-                            onSuggestCategory={setMediaForSuggestion}
-                            onRatingChange={handleRatingChange}
-                            onTitleChange={handleTitleChange}
-                            onDeleteFile={(id) => {
-                              setFileToDelete(id);
-                              setShowDeleteConfirm(true);
-                            }}
-                            isSelectionMode={isSelectionMode}
-                            selectedFileIds={selectedFileIds}
-                            onToggleSelection={handleToggleSelection}
-                          />
+                {showHeader && (
+                    <div className="h-16 flex flex-row items-center justify-between border-b px-4 lg:px-6 bg-card sticky top-0 z-10">
+                      <div className="flex items-center gap-4">
+                        <h1 className="text-xl font-headline font-semibold tracking-tight">{getHeaderTitle()}</h1>
+                        <AnimatePresence>
+                        {filteredMedia.length > 0 && (
+                          <motion.div initial={{opacity: 0}} animate={{opacity: 1}} exit={{opacity: 0}}>
+                            <span className="text-sm text-muted-foreground">{filteredMedia.length} items</span>
+                          </motion.div>
                         )}
-                      </motion.div>
-                    </AnimatePresence>
-                  </div>
+                        </AnimatePresence>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        
+                            <div className="relative w-full max-w-sm hidden md:block">
+                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                <Input type="search" placeholder="Search files, tags..." className="pl-9 bg-background/80 focus:bg-background transition-colors" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+                            </div>
+
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <Button variant="outline">
+                                        <Filter className="w-4 h-4 mr-2"/>
+                                        {filterOptions.find(o => o.value === filterType)?.label || 'Filter By'}
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent>
+                                    <DropdownMenuRadioGroup value={filterType} onValueChange={(v) => setFilterType(v as typeof filterType)}>
+                                        {filterOptions.map(option => (
+                                            <DropdownMenuRadioItem key={option.value} value={option.value}>
+                                                {option.icon && React.createElement(option.icon, {className: "w-4 h-4 mr-2"})}
+                                                {option.label}
+                                            </DropdownMenuRadioItem>
+                                        ))}
+                                    </DropdownMenuRadioGroup>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                            
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <Button variant="outline">
+                                        <ArrowUpDown className="w-4 h-4 mr-2"/>
+                                        {sortOptions.find(o => o.value === settings.defaultSort)?.label || 'Sort By'}
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent>
+                                    <DropdownMenuRadioGroup value={settings.defaultSort} onValueChange={(v) => setSettings({...settings, defaultSort: v as AppSettings['defaultSort']})}>
+                                        {sortOptions.map(option => (
+                                            <DropdownMenuRadioItem key={option.value} value={option.value}>
+                                                {option.label}
+                                            </DropdownMenuRadioItem>
+                                        ))}
+                                    </DropdownMenuRadioGroup>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+
+                            {isFilteredView && (
+                                <Button variant="ghost" size="sm" onClick={resetFilters} className="text-muted-foreground">
+                                    <XCircle className="w-4 h-4 mr-2"/>
+                                    Clear
+                                </Button>
+                            )}
+
+                            <div className="bg-muted p-0.5 rounded-md hidden md:flex items-center">
+                                <Button variant={layout === 'grid' ? 'secondary' : 'ghost'} size="icon" className="h-8 w-8" onClick={() => setLayout('grid')}><LayoutGrid className="w-4 h-4"/></Button>
+                                <Button variant={layout === 'list' ? 'secondary' : 'ghost'} size="icon" className="h-8 w-8" onClick={() => setLayout('list')}><List className="w-4 h-4"/></Button>
+                            </div>
+
+                            <Button variant="outline" onClick={() => setIsSelectionMode(!isSelectionMode)}>
+                              <CheckSquare className="w-4 h-4 mr-2"/>
+                              Select
+                            </Button>
+                            
+                            <Button onClick={() => setActiveView('uploads')} variant="default">
+                                {inProgressTaskCount > 0 ? <Loader2 className="h-4 w-4 mr-2 animate-spin"/> : <Upload className="h-4 w-4 mr-2"/>}
+                                {inProgressTaskCount > 0 ? `Uploading (${inProgressTaskCount})` : 'Upload'}
+                            </Button>
+                            
+                            <GridSettingsPopover settings={settings} setSettings={setSettings}>
+                                <Button variant="ghost" size="icon"><SlidersHorizontal /></Button>
+                            </GridSettingsPopover>
+
+                      </div>
+                    </div>
+                )}
+                {renderActiveView()}
               </SidebarInset>
-              )}
             </ResizablePanel>
           </ResizablePanelGroup>
         </SidebarProvider>
