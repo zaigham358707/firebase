@@ -6,7 +6,7 @@ import { Card, CardContent, CardTitle, CardDescription } from "@/components/ui/c
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type { MediaFile, AppSettings, FavPart } from "@/types";
-import { Play, Film } from "lucide-react";
+import { Play, Film, Trash2 } from "lucide-react";
 import { Button } from "./ui/button";
 
 interface ClipCardProps {
@@ -14,15 +14,35 @@ interface ClipCardProps {
   media: MediaFile;
   settings: AppSettings;
   onPlayClip: (clip: FavPart) => void;
+  onDeleteClip: (clipId: string) => void;
 }
 
-export function ClipCard({ clip, media, settings, onPlayClip }: ClipCardProps) {
+const getResolutionTier = (resolution?: string) => {
+    if (!resolution) return { tier: 'N/A', class: '' };
+    const height = parseInt(resolution.split('x')[1]);
+    if (isNaN(height)) return { tier: 'N/A', class: '' };
+    if (height <= 144) return { tier: '144p', class: 'bg-red-900/70 border-red-700/70 text-red-200' };
+    if (height <= 360) return { tier: '360p', class: 'bg-yellow-900/70 border-yellow-700/70 text-yellow-200' };
+    if (height <= 480) return { tier: '480p', class: 'bg-yellow-800/70 border-yellow-600/70 text-yellow-100' };
+    if (height <= 720) return { tier: '720p', class: 'bg-orange-700/80 border-orange-500/80 text-orange-100' };
+    if (height <= 1080) return { tier: '1080p', class: 'bg-green-700/70 border-green-500/70 text-green-100' };
+    if (height <= 1440) return { tier: '2K', class: 'bg-green-600/80 border-green-400/80 text-green-50' };
+    if (height <= 2160) return { tier: '4K', class: 'bg-purple-800/80 border-purple-600/80 text-purple-100' };
+    return { tier: '8K+', class: 'bg-pink-700/80 border-pink-500/80 text-pink-100' };
+};
+
+export function ClipCard({ clip, media, settings, onPlayClip, onDeleteClip }: ClipCardProps) {
   
   const handleSelect = (e: React.MouseEvent) => {
     if (e.target instanceof Element && e.target.closest('[data-no-select="true"]')) {
       return;
     }
     onPlayClip(clip);
+  }
+
+  const handleDelete = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    onDeleteClip(clip.id);
   }
 
   const imageSrc = media.thumbnailUrl || 'https://placehold.co/600x400.png';
@@ -46,6 +66,8 @@ export function ClipCard({ clip, media, settings, onPlayClip }: ClipCardProps) {
     normal: 'duration-300',
     slow: 'duration-500',
   }[settings.animationSpeed];
+
+  const resolutionInfo = getResolutionTier(media.metadata.resolution);
 
   return (
     <Card
@@ -82,6 +104,14 @@ export function ClipCard({ clip, media, settings, onPlayClip }: ClipCardProps) {
                 CLIP
               </Badge>
           </div>
+
+          <div className="absolute top-2 right-2 space-x-2" data-no-select="true">
+            {media.metadata.resolution && (
+              <Badge variant="secondary" className={cn("border-none text-xs font-mono", resolutionInfo.class)}>
+                  {resolutionInfo.tier}
+              </Badge>
+            )}
+           </div>
           
            <div className="absolute bottom-2 left-2 space-x-2" data-no-select="true">
               <Badge variant="secondary" className="bg-black/50 text-white border-none text-xs font-mono">
@@ -102,6 +132,9 @@ export function ClipCard({ clip, media, settings, onPlayClip }: ClipCardProps) {
             <CardTitle className="text-sm font-medium leading-tight truncate flex-grow" title={clip.title}>
                 {clip.title}
             </CardTitle>
+             <Button variant="ghost" size="icon" data-no-select="true" className="h-6 w-6 flex-shrink-0 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100" onClick={handleDelete}>
+                <Trash2 className="h-4 w-4"/>
+            </Button>
           </div>
            <CardDescription className="text-xs truncate" title={`From: ${media.title}`}>From: {media.title}</CardDescription>
           

@@ -10,10 +10,11 @@ interface FavPartsListProps {
   favParts: FavPart[];
   mediaFiles: MediaFile[];
   onPlayClip: (clip: FavPart) => void;
+  onDeleteClip: (clipId: string) => void;
   settings: AppSettings;
 }
 
-export function FavPartsList({ favParts, mediaFiles, onPlayClip, settings }: FavPartsListProps) {
+export function FavPartsList({ favParts, mediaFiles, onPlayClip, onDeleteClip, settings }: FavPartsListProps) {
   if (favParts.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center h-[60vh] text-muted-foreground gap-4">
@@ -50,6 +51,7 @@ export function FavPartsList({ favParts, mediaFiles, onPlayClip, settings }: Fav
             media={media}
             settings={settings}
             onPlayClip={onPlayClip}
+            onDeleteClip={onDeleteClip}
           />
         );
       })}

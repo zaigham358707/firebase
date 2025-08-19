@@ -382,6 +382,11 @@ export function Dashboard() {
     setFavParts(prev => [...prev, { ...clip, id: `fav-${Date.now()}` }]);
   }, [setFavParts]);
 
+  const handleDeleteClip = React.useCallback((clipId: string) => {
+    setFavParts(prev => prev.filter(c => c.id !== clipId));
+    toast({ title: "Favorite clip removed." });
+  }, [setFavParts, toast]);
+
   const handleApplyCategory = React.useCallback((mediaId: string, newCategory: string) => {
     setMediaFiles(prev => prev.map(m => m.id === mediaId ? {...m, category: newCategory} : m));
   }, [setMediaFiles]);
@@ -651,6 +656,7 @@ export function Dashboard() {
                           favParts={favParts} 
                           mediaFiles={mediaFiles} 
                           onPlayClip={handlePlayClip}
+                          onDeleteClip={handleDeleteClip}
                           settings={settings}
                         />
                       ) : (
