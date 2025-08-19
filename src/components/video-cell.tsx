@@ -18,7 +18,7 @@ interface VideoCellProps {
   index: number;
   cellState: VideoCellState;
   videoRef: (el: HTMLVideoElement | null) => void;
-  updateGridState: (index: number, updates: Partial<VideoCellState>) => void;
+  updateGridState: (index: number, updates: Partial<VideoCellState>, isFromActiveSeek?: boolean) => void;
   handleOpenDialog: (index: number) => void;
   isGlobalMuted: boolean;
   masterVolume: number;
@@ -29,8 +29,6 @@ interface VideoCellProps {
   onFullscreen: () => void;
   isDragOver: boolean;
   setDragOver: (index: number | null) => void;
-  soloAudioSlot: number | null;
-  setSoloAudioSlot: (index: number | null) => void;
   onClearSlot: (index: number) => void;
 }
 
@@ -112,7 +110,7 @@ const VideoCellComponent = ({
      const video = document.getElementById(`video-${index}`) as HTMLVideoElement | null;
      if(video) {
         video.currentTime = value[0];
-        updateGridState(index, { progress: value[0] });
+        updateGridState(index, { progress: value[0] }, true);
      }
   };
 
@@ -187,7 +185,7 @@ const VideoCellComponent = ({
               ref={videoRef}
               src={media.url}
               onLoadedMetadata={(e) => updateGridState(index, { duration: e.currentTarget.duration })}
-              onTimeUpdate={(e) => updateGridState(index, { progress: e.currentTarget.currentTime })}
+              onTimeUpdate={(e) => updateGridState(index, { progress: e.currentTarget.currentTime }, true)}
               className={cn("w-full h-full transition-transform duration-200", {
                 'object-contain': aspectRatio === 'contain',
                 'object-cover': aspectRatio === 'cover',

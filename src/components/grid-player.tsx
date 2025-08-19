@@ -70,7 +70,6 @@ const GridPlayerComponent = ({ allMediaFiles, processFiles }: { allMediaFiles: M
 
   const [isDialogOpen, setIsDialogOpen] = React.useState(false);
   const [activeSlot, setActiveSlot] = React.useState<number | null>(null);
-  const [soloAudioSlot, setSoloAudioSlot] = React.useState<number | null>(null);
   const [activeVideoSlot, setActiveVideoSlot] = React.useState<number | null>(null);
   
   const [isMasterPlaying, setIsMasterPlaying] = React.useState(false);
@@ -84,6 +83,7 @@ const GridPlayerComponent = ({ allMediaFiles, processFiles }: { allMediaFiles: M
   const [dragOverSlot, setDragOverSlot] = React.useState<number | null>(null);
   
   const [fullscreenCellIndex, setFullscreenCellIndex] = React.useState<number | null>(null);
+  const [isFollowMode, setIsFollowMode] = React.useState(true);
 
   const videoRefs = React.useRef<(HTMLVideoElement | null)[]>([]);
   const { toast } = useToast();
@@ -153,7 +153,7 @@ const GridPlayerComponent = ({ allMediaFiles, processFiles }: { allMediaFiles: M
   }, [savedStates]);
 
 
-  const updateGridState = React.useCallback((index: number, updates: Partial<VideoCellState>) => {
+  const updateGridState = React.useCallback((index: number, updates: Partial<VideoCellState>, isFromActiveSeek: boolean = false) => {
     setGridState(prev => {
         const newState = [...prev];
         if (newState[index]) {
@@ -165,7 +165,11 @@ const GridPlayerComponent = ({ allMediaFiles, processFiles }: { allMediaFiles: M
         }
         return newState;
     });
-  }, []);
+
+    if (isFromActiveSeek && isFollowMode && activeVideoSlot === index && updates.progress !== undefined) {
+      handleSyncAllToTime(updates.progress, [index]);
+    }
+  }, [isFollowMode, activeVideoSlot]);
   
   const handleClearSlot = React.useCallback((index: number) => {
     updateGridState(index, { media: null, ...initialCellState });
@@ -175,8 +179,7 @@ const GridPlayerComponent = ({ allMediaFiles, processFiles }: { allMediaFiles: M
         video.load();
     }
     if (activeVideoSlot === index) setActiveVideoSlot(null);
-    if (soloAudioSlot === index) setSoloAudioSlot(null);
-  }, [activeVideoSlot, soloAudioSlot, updateGridState]);
+  }, [activeVideoSlot, updateGridState]);
 
   const handleGridTypeChange = React.useCallback((newGridType: GridType) => {
     setGridType(newGridType);
@@ -196,7 +199,6 @@ const GridPlayerComponent = ({ allMediaFiles, processFiles }: { allMediaFiles: M
       updateGridState(activeSlot, { 
         media, 
         ...initialCellState, 
-        isMuted: soloAudioSlot !== null,
         volume: masterVolume,
       });
       setActiveSlot(null);
@@ -236,9 +238,9 @@ const GridPlayerComponent = ({ allMediaFiles, processFiles }: { allMediaFiles: M
     });
   };
 
-  const handleSyncAllToTime = (time: number) => {
+  const handleSyncAllToTime = (time: number, excludeIndices: number[] = []) => {
     videoRefs.current.forEach((video, index) => {
-      if (video && gridState[index].media) {
+      if (video && gridState[index].media && !excludeIndices.includes(index)) {
           video.currentTime = time;
           updateGridState(index, { progress: time });
       }
@@ -247,7 +249,6 @@ const GridPlayerComponent = ({ allMediaFiles, processFiles }: { allMediaFiles: M
 
   const handleClearAll = () => {
      setGridState(Array(gridLayouts[gridType].count).fill(null).map(() => ({ media: null, ...initialCellState })));
-     setSoloAudioSlot(null);
      setActiveVideoSlot(null);
   };
 
@@ -484,8 +485,6 @@ const GridPlayerComponent = ({ allMediaFiles, processFiles }: { allMediaFiles: M
                     videoRef={el => videoRefs.current[index] = el}
                     updateGridState={updateGridState}
                     handleOpenDialog={handleOpenDialog}
-                    soloAudioSlot={soloAudioSlot}
-                    setSoloAudioSlot={setSoloAudioSlot}
                     isGlobalMuted={isGlobalMuted}
                     masterVolume={masterVolume}
                     activeVideoSlot={activeVideoSlot}
@@ -524,6 +523,8 @@ const GridPlayerComponent = ({ allMediaFiles, processFiles }: { allMediaFiles: M
             onSaveState={handleSaveState}
             onLoadState={handleLoadState}
             onDeleteState={handleDeleteState}
+            isFollowMode={isFollowMode}
+            setIsFollowMode={setIsFollowMode}
         />
 
         <SelectMediaDialog

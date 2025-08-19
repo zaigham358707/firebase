@@ -28,6 +28,8 @@ import {
   Clock,
   Link,
   Unlink,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { HelpDialog } from "./help-dialog";
 import { cn } from "@/lib/utils";
@@ -62,7 +64,9 @@ const defaultPlayerSettings: VideoPlayerSettings = {
 
 
 interface VideoPlayerProps {
-  media: MediaFile;
+  mediaFiles: MediaFile[];
+  currentIndex: number;
+  onIndexChange: (index: number) => void;
   clip: FavPart | null;
   onClose: () => void;
   onMarkClip: (clip: Omit<FavPart, 'id'>) => void;
@@ -87,7 +91,9 @@ type FeedbackType = {
 };
 
 
-const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip, onProgressUpdate }: VideoPlayerProps) => {
+const VideoPlayerComponent = ({ mediaFiles, currentIndex, onIndexChange, clip, onClose, onMarkClip, onProgressUpdate }: VideoPlayerProps) => {
+  const media = mediaFiles[currentIndex];
+  
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const playerRef = React.useRef<HTMLDivElement>(null);
   const [isPlaying, setIsPlaying] = React.useState(true);
@@ -338,6 +344,13 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip, onProgressUpda
       document.exitFullscreen();
     }
   }, []);
+  
+  const navigate = (direction: 'next' | 'prev') => {
+    const newIndex = direction === 'next' 
+      ? (currentIndex + 1) % mediaFiles.length
+      : (currentIndex - 1 + mediaFiles.length) % mediaFiles.length;
+    onIndexChange(newIndex);
+  }
 
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -348,13 +361,15 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip, onProgressUpda
         case 'f': e.preventDefault(); toggleFullscreen(); break;
         case 'arrowleft': e.preventDefault(); seekRelative(-settings.seekSeconds); break;
         case 'arrowright': e.preventDefault(); seekRelative(settings.seekSeconds); break;
+        case 'arrowup': e.preventDefault(); navigate('prev'); break;
+        case 'arrowdown': e.preventDefault(); navigate('next'); break;
         case 'p': if(settings.showPipButton) { e.preventDefault(); togglePip(); } break;
         case '?': if(settings.showHelpButton) { e.preventDefault(); setIsHelpOpen(o => !o); } break;
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [togglePlay, seekRelative, togglePip, settings.seekSeconds, settings.showPipButton, settings.showHelpButton, toggleFullscreen, isSettingsOpen, isHelpOpen]);
+  }, [togglePlay, seekRelative, togglePip, settings.seekSeconds, settings.showPipButton, settings.showHelpButton, toggleFullscreen, isSettingsOpen, isHelpOpen, navigate]);
 
   
   const handleVolumeChange = (value: number[]) => {
@@ -489,6 +504,8 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip, onProgressUpda
   const sliderMin = clip && isBoundToClip ? clip.startTime : 0;
   const sliderMax = clip && isBoundToClip ? clip.endTime : duration;
 
+  if (!media) return null;
+
   return (
     <>
       <motion.div
@@ -519,12 +536,19 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip, onProgressUpda
               onClick={(e) => e.stopPropagation()}
               onMouseDown={handleMouseDown}
           >
-              <video
-                ref={videoRef}
-                src={media.url}
-                className="max-w-[100vw] max-h-[100vh] object-contain w-full h-full"
-                onContextMenu={(e) => e.preventDefault()}
-              />
+              <AnimatePresence mode="wait">
+                <motion.video
+                  key={media.id}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.2 }}
+                  ref={videoRef}
+                  src={media.url}
+                  className="max-w-[100vw] max-h-[100vh] object-contain w-full h-full"
+                  onContextMenu={(e) => e.preventDefault()}
+                />
+              </AnimatePresence>
               
                <div className="absolute inset-0 grid grid-cols-3">
                     <div className="w-full h-full" onClick={() => handleZoneClick('left')} />
@@ -584,6 +608,18 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip, onProgressUpda
                       <X />
                     </Button>
                 </div>
+                
+                <div className="absolute inset-y-0 left-0 w-1/5 group pointer-events-auto cursor-pointer flex items-center" onClick={(e) => { e.stopPropagation(); navigate('prev'); }}>
+                    <Button variant="ghost" size="icon" className="ml-4 text-white bg-black/30 hover:bg-black/60 rounded-full h-12 w-12 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <ChevronLeft className="w-8 h-8"/>
+                    </Button>
+                </div>
+                 <div className="absolute inset-y-0 right-0 w-1/5 group pointer-events-auto cursor-pointer flex items-center justify-end" onClick={(e) => { e.stopPropagation(); navigate('next'); }}>
+                     <Button variant="ghost" size="icon" className="mr-4 text-white bg-black/30 hover:bg-black/60 rounded-full h-12 w-12 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <ChevronRight className="w-8 h-8"/>
+                    </Button>
+                </div>
+
                 <div className="absolute bottom-0 left-4 right-4 z-10 pointer-events-auto">
                   <AnimatePresence>
                       {showResumePrompt && (
@@ -829,5 +865,3 @@ const MarkClipPopoverComponent = ({
 }
 
 const MarkClipPopover = React.memo(MarkClipPopoverComponent);
-
-    

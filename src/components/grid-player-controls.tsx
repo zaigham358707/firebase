@@ -10,7 +10,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { Grid, X, RotateCcw, Play, Pause, Volume2, Volume1, VolumeX, Maximize, Minimize, Camera, Save, FolderOpen, HelpCircle, ChevronLeft, ChevronRight, Timer } from "lucide-react";
+import { Grid, X, RotateCcw, Play, Pause, Volume2, Volume1, VolumeX, Maximize, Minimize, Camera, Save, FolderOpen, HelpCircle, ChevronLeft, ChevronRight, Timer, Link } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from "./ui/tooltip";
 import type { GridType } from "./grid-player";
@@ -21,6 +21,8 @@ import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { StateManagerPopover } from "./state-manager-popover";
 import { WhatsNewDialog } from "./whats-new-dialog";
+import { Switch } from "./ui/switch";
+import { cn } from "@/lib/utils";
 
 interface GridPlayerControlsProps {
     gridType: GridType;
@@ -46,6 +48,8 @@ interface GridPlayerControlsProps {
     onSaveState: (name: string) => void;
     onLoadState: (id: string) => void;
     onDeleteState: (id: string) => void;
+    isFollowMode: boolean;
+    setIsFollowMode: (follow: boolean) => void;
 }
 
 const formatTime = (timeInSeconds: number) => {
@@ -80,6 +84,8 @@ export function GridPlayerControls({
     onSaveState,
     onLoadState,
     onDeleteState,
+    isFollowMode,
+    setIsFollowMode,
 }: GridPlayerControlsProps) {
   const [isSeeking, setIsSeeking] = React.useState(false);
 
@@ -93,6 +99,15 @@ export function GridPlayerControls({
               <div className="flex items-center gap-1 w-1/3">
                   <Tooltip><TooltipTrigger asChild><Button onClick={onShowHelp} variant="ghost" size="icon"><HelpCircle className="h-4 w-4" /></Button></TooltipTrigger><TooltipContent><p>Keyboard Shortcuts (?)</p></TooltipContent></Tooltip>
                   <StateManagerPopover savedStates={savedStates} onSave={onSaveState} onLoad={onLoadState} onDelete={onDeleteState} />
+                  <div className="flex items-center gap-2 pl-2">
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <Link className={cn("w-5 h-5", isFollowMode ? "text-primary" : "text-muted-foreground")}/>
+                        </TooltipTrigger>
+                        <TooltipContent><p>Follow Active Video</p></TooltipContent>
+                    </Tooltip>
+                    <Switch checked={isFollowMode} onCheckedChange={setIsFollowMode}/>
+                  </div>
               </div>
 
               {/* Center Group */}

@@ -437,16 +437,30 @@ export function Dashboard() {
   }, [settings.theme]);
 
   const imageFiles = React.useMemo(() => filteredMedia.filter(f => f.type === 'image'), [filteredMedia]);
+  const videoFiles = React.useMemo(() => filteredMedia.filter(f => f.type === 'video'), [filteredMedia]);
+
   const selectedImageIndex = React.useMemo(() => {
     if (selectedMedia?.type !== 'image') return -1;
     return imageFiles.findIndex(f => f.id === selectedMedia.id);
   }, [selectedMedia, imageFiles]);
+
+  const selectedVideoIndex = React.useMemo(() => {
+    if (selectedMedia?.type !== 'video') return -1;
+    return videoFiles.findIndex(f => f.id === selectedMedia.id);
+  }, [selectedMedia, videoFiles]);
 
   const handleImageViewerIndexChange = (newIndex: number) => {
     if (imageFiles[newIndex]) {
         setSelectedMedia(imageFiles[newIndex]);
     }
   };
+
+  const handleVideoPlayerIndexChange = (newIndex: number) => {
+    if (videoFiles[newIndex]) {
+        setSelectedMedia(videoFiles[newIndex]);
+    }
+  };
+
 
   const handleToggleSelection = (id: string) => {
     const newSelection = new Set(selectedFileIds);
@@ -688,9 +702,11 @@ export function Dashboard() {
       </DndContext>
       
       <AnimatePresence>
-        {selectedMedia?.type === 'video' && (
+        {selectedMedia?.type === 'video' && selectedVideoIndex !== -1 && (
           <VideoPlayer
-            media={selectedMedia}
+            mediaFiles={videoFiles}
+            currentIndex={selectedVideoIndex}
+            onIndexChange={handleVideoPlayerIndexChange}
             clip={selectedClip}
             onClose={handleClosePlayer}
             onMarkClip={handleMarkClip}
