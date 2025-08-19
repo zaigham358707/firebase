@@ -184,7 +184,7 @@ export function Dashboard() {
   const [isCategoriesDialogOpen, setIsCategoriesDialogOpen] = React.useState(false);
   const [categoryToDragOver, setCategoryToDragOver] = React.useState<string | null>(null);
 
-  const handleSelectMedia = React.useCallback((media: MediaFile) => {
+  const handleSelectMedia = React.useCallback(async (media: MediaFile) => {
     if (isSelectionMode) {
       handleToggleSelection(media.id);
       return;
@@ -202,7 +202,29 @@ export function Dashboard() {
     
     if (settings.openInExternalPlayer) {
       if (mediaToPlay?.url) {
-        window.open(mediaToPlay.url, '_blank');
+        try {
+            const response = await fetch(mediaToPlay.url);
+            if (!response.ok) throw new Error("Network response was not ok.");
+            const blob = await response.blob();
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = mediaToPlay.title;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(link.href);
+            toast({
+              title: "Download Started",
+              description: `"${mediaToPlay.title}" is downloading. You can open it from your downloads folder.`
+            });
+        } catch (error) {
+            console.error("Download error:", error);
+            toast({
+                variant: "destructive",
+                title: "Download Failed",
+                description: "Could not download the file. Please try again.",
+            });
+        }
       } else {
          toast({
             variant: "destructive",
