@@ -26,6 +26,8 @@ import {
   SkipBack,
   SkipForward,
   Clock,
+  Link,
+  Unlink,
 } from "lucide-react";
 import { HelpDialog } from "./help-dialog";
 import { cn } from "@/lib/utils";
@@ -123,6 +125,7 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip, onProgressUpda
   // State for clip marking
   const [isMarkingClip, setIsMarkingClip] = React.useState(false);
   const [clipRange, setClipRange] = React.useState([0, 10]);
+  const [isBoundToClip, setIsBoundToClip] = React.useState(!!clip);
 
 
   const { toast } = useToast();
@@ -181,7 +184,7 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip, onProgressUpda
         const currentTime = video.currentTime;
         setProgress(currentTime);
 
-        if (clip && currentTime >= clip.endTime) {
+        if (clip && isBoundToClip && currentTime >= clip.endTime) {
           switch(settings.onClipEnd) {
             case 'replay':
             case 'loop':
@@ -225,7 +228,7 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip, onProgressUpda
         setIsPlaying(false);
       }
       
-      video.loop = settings.loop;
+      video.loop = settings.loop && !(clip && isBoundToClip && settings.onClipEnd === 'loop');
       video.playbackRate = settings.defaultPlaybackRate;
       video.muted = settings.startMuted;
       setIsMuted(settings.startMuted);
@@ -254,7 +257,7 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip, onProgressUpda
       };
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [media.url, clip, settings.autoplay, settings.loop, settings.defaultPlaybackRate, settings.startMuted, settings.onClipEnd, settings.rememberVolume, settings.defaultVolume]);
+  }, [media.url, clip, settings.autoplay, settings.loop, settings.defaultPlaybackRate, settings.startMuted, settings.onClipEnd, settings.rememberVolume, settings.defaultVolume, isBoundToClip]);
 
   
   React.useEffect(() => {
@@ -287,11 +290,14 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip, onProgressUpda
 
   const seek = React.useCallback((time: number) => {
     if(videoRef.current) {
-      const clampedTime = Math.max(0, Math.min(duration, time));
+      let clampedTime = Math.max(0, Math.min(duration, time));
+      if (clip && isBoundToClip) {
+        clampedTime = Math.max(clip.startTime, Math.min(clip.endTime, clampedTime));
+      }
       videoRef.current.currentTime = clampedTime;
       setProgress(clampedTime);
     }
-  }, [duration]);
+  }, [duration, clip, isBoundToClip]);
 
   const seekRelative = React.useCallback((offset: number) => {
     if(videoRef.current) {
@@ -480,6 +486,9 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip, onProgressUpda
     setShowResumePrompt(false);
   }
 
+  const sliderMin = clip && isBoundToClip ? clip.startTime : 0;
+  const sliderMax = clip && isBoundToClip ? clip.endTime : duration;
+
   return (
     <>
       <motion.div
@@ -604,8 +613,8 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip, onProgressUpda
                     <div className="relative h-1.5 w-full group">
                       <Slider
                         value={isMarkingClip ? clipRange : [progress]}
-                        min={0}
-                        max={duration || 1}
+                        min={sliderMin}
+                        max={sliderMax || 1}
                         step={0.1}
                         onValueChange={handleProgressChange}
                         className="h-full cursor-pointer"
@@ -613,7 +622,10 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip, onProgressUpda
                       />
                       {clip && !isMarkingClip && (
                          <div 
-                           className="absolute top-0 h-full bg-primary/40 pointer-events-none"
+                           className={cn(
+                            "absolute top-0 h-full bg-primary/40 pointer-events-none",
+                            !isBoundToClip && "opacity-50"
+                           )}
                            style={{ left: `${clipStartPercent}%`, width: `${clipEndPercent - clipStartPercent}%` }}
                          >
                            <div className="absolute -left-1 -top-0.5 w-2 h-2.5 rounded-sm bg-primary" />
@@ -652,6 +664,11 @@ const VideoPlayerComponent = ({ media, clip, onClose, onMarkClip, onProgressUpda
                         <span className="text-xs font-mono">{formatTime(progress)} / {formatTime(duration)}</span>
                       </div>
                       <div className="flex items-center gap-0.5 sm:gap-1" onClick={e => e.stopPropagation()}>
+                        {clip && (
+                          <Button variant="ghost" size="icon" className={cn("text-white hover:bg-white/20 hover:text-white rounded-full", controlButtonSizeClasses[settings.controlBarSize])} onClick={(e) => {e.stopPropagation(); setIsBoundToClip(v => !v)}}>
+                            {isBoundToClip ? <Link /> : <Unlink/>}
+                          </Button>
+                        )}
                         {!clip && settings.showClipButton && <MarkClipPopover 
                           media={media} 
                           currentTime={progress}
@@ -812,3 +829,5 @@ const MarkClipPopoverComponent = ({
 }
 
 const MarkClipPopover = React.memo(MarkClipPopoverComponent);
+
+    
